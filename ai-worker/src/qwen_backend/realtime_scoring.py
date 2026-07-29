@@ -52,13 +52,13 @@ def color_match_score(region_bgr: NDArray[np.uint8], *, target: ColorTarget) -> 
     elif target == "black":
         maximum = pixels.max(axis=1)
         minimum = pixels.min(axis=1)
-        mask = (maximum <= 85.0) & ((maximum - minimum) <= 45.0)
+        mask = (maximum <= 70.0) & ((maximum - minimum) <= 45.0)
     else:
         maximum = pixels.max(axis=1)
         minimum = pixels.min(axis=1)
         brightness = pixels.mean(axis=1)
         mask = (
-            (brightness >= 45.0)
+            (brightness >= 75.0)
             & (brightness <= 190.0)
             & ((maximum - minimum) <= 32.0)
         )

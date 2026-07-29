@@ -139,6 +139,16 @@ def test_color_match_score_distinguishes_gray_navy_and_black_regions() -> None:
     assert black_score >= 0.95
 
 
+def test_dark_neutral_region_cannot_match_gray_and_black_together() -> None:
+    dark_neutral_region = np.full((32, 24, 3), (60, 60, 60), dtype=np.uint8)
+
+    gray_score = color_match_score(dark_neutral_region, target="gray")
+    black_score = color_match_score(dark_neutral_region, target="black")
+
+    assert gray_score == 0.0
+    assert black_score >= 0.95
+
+
 def test_unobserved_pants_force_review_without_zero_score_penalty() -> None:
     evidence = AttributeEvidence(
         top_color=0.90,
