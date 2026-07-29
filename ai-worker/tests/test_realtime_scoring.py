@@ -182,3 +182,24 @@ def test_close_runner_up_downgrades_top_candidate_to_review() -> None:
 
     assert resolved[0].state.decision.band is DecisionBand.REVIEW
     assert resolved[1].state.decision.band is DecisionBand.REVIEW
+
+
+def test_exact_candidate_margin_is_still_ambiguous() -> None:
+    evidence = AttributeEvidence(0.9, 0.9, 0.9, 0.9, 0.9, 0.9)
+    top_state = update_track(update_track(update_track(None, evidence), evidence), evidence)
+    runner_up_state = TrackState(
+        evidence=evidence,
+        observations=3,
+        decision=replace(top_state.decision, score=0.82),
+    )
+    top_state = replace(
+        top_state,
+        decision=replace(top_state.decision, score=0.90),
+    )
+    top = RealtimeMatch(1, BoundingBox(0, 0, 100, 200), 0.9, top_state)
+    runner_up = RealtimeMatch(2, BoundingBox(100, 0, 200, 200), 0.9, runner_up_state)
+
+    resolved = resolve_frame_ambiguity((top, runner_up))
+
+    assert resolved[0].state.decision.band is DecisionBand.REVIEW
+    assert resolved[1].state.decision.band is DecisionBand.REVIEW

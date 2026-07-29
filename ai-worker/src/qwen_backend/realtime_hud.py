@@ -153,6 +153,7 @@ def render_dashboard(
     heading_font = _font(20)
     body_font = _font(17)
     small_font = _font(14)
+    footer_font = _font(12)
     panel_x = FRAME_WIDTH + 34
     draw.rectangle((FRAME_WIDTH, 0, FRAME_WIDTH + PANEL_WIDTH, FRAME_HEIGHT), fill=PANEL)
     draw.text((panel_x, 28), "EYES:ON U", font=title_font, fill=TEXT)
@@ -223,7 +224,7 @@ def render_dashboard(
     draw.text(
         (panel_x, footer_y),
         f"Camera {camera_index}  |  {fps:.1f} FPS  |  {inference.inference_ms:.0f} ms",
-        font=small_font,
+        font=footer_font,
         fill=MUTED,
     )
     save_status = (
@@ -234,8 +235,8 @@ def render_dashboard(
     draw.text(
         (panel_x, footer_y + 23),
         f"{device_name}  |  {save_status}",
-        font=small_font,
+        font=footer_font,
         fill=MUTED,
     )
-    draw.text((panel_x, footer_y + 46), "Q/ESC 종료  ·  S 화면 저장", font=small_font, fill=TEXT)
+    draw.text((panel_x, footer_y + 46), "Q/ESC 종료  ·  S 화면 저장", font=footer_font, fill=TEXT)
     return cv2.cvtColor(np.asarray(canvas), cv2.COLOR_RGB2BGR)

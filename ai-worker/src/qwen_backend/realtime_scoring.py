@@ -191,10 +191,13 @@ def resolve_frame_ambiguity(
     if len(matches) < 2:
         return matches
     top, runner_up = matches[:2]
-    margin = top.state.decision.score - runner_up.state.decision.score
+    margin = round(
+        top.state.decision.score - runner_up.state.decision.score,
+        4,
+    )
     if (
         top.state.decision.band is not DecisionBand.CANDIDATE
-        or margin >= thresholds.candidate_margin
+        or margin > thresholds.candidate_margin
     ):
         return matches
     resolved: list[RealtimeMatch] = []
