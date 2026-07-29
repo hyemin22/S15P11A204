@@ -1,6 +1,5 @@
-
-import json
 import hashlib
+import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -20,7 +19,11 @@ def _sha256(path: Path) -> str:
 
 def test_person_crop_manifest_is_fresh_and_paired() -> None:
     manifest_path = ROOT / "experiments/data/cctv_proxy/person_only/crop_manifest.jsonl"
-    rows = [json.loads(line) for line in manifest_path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    rows = [
+        json.loads(line)
+        for line in manifest_path.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
     assert len(rows) == 45
     assert sum(row["dataset"] == "simuletic" for row in rows) == 15
     assert sum(row["dataset"] == "pa100k" for row in rows) == 30
@@ -30,13 +33,22 @@ def test_person_crop_manifest_is_fresh_and_paired() -> None:
 
 def test_comparison_contains_group_bootstrap_and_provenance() -> None:
     comparison = _json("experiments/results/cctv_person_crop_comparison.json")
-    assert comparison["contract"]["runtime"] == "all original and person-only crop runs use transformers 5.14.1"
+    assert (
+        comparison["contract"]["runtime"]
+        == "all original and person-only crop runs use transformers 5.14.1"
+    )
     assert comparison["contract"]["bootstrap"].startswith("10000 dataset-group cluster")
     assert comparison["crop_generation"]["detector_weights_sha256"]
     assert comparison["provenance"]["analysis_script"]["sha256"]
-    assert comparison["provenance"]["analysis_script"]["sha256"] == _sha256(ROOT / "scripts/analyze_cctv_person_crop_results.py")
-    assert comparison["provenance"]["crop_manifest"]["sha256"] == _sha256(ROOT / comparison["provenance"]["crop_manifest"]["path"])
-    assert comparison["provenance"]["crop_summary"]["sha256"] == _sha256(ROOT / comparison["provenance"]["crop_summary"]["path"])
+    assert comparison["provenance"]["analysis_script"]["sha256"] == _sha256(
+        ROOT / "scripts/analyze_cctv_person_crop_results.py"
+    )
+    assert comparison["provenance"]["crop_manifest"]["sha256"] == _sha256(
+        ROOT / comparison["provenance"]["crop_manifest"]["path"]
+    )
+    assert comparison["provenance"]["crop_summary"]["sha256"] == _sha256(
+        ROOT / comparison["provenance"]["crop_summary"]["path"]
+    )
     assert len(comparison["models"]) == 5
     for model in comparison["models"]:
         assert len(model["delta"]["bootstrap_95ci_pp_by_group"]) == 2
@@ -47,7 +59,10 @@ def test_comparison_contains_group_bootstrap_and_provenance() -> None:
 def test_executed_notebook_has_no_error_outputs_and_declares_dependencies() -> None:
     notebook = _json("experiments/cctv_person_crop_comparison.executed.ipynb")
     assert notebook["metadata"]["dependencies"]["packages"]
-    assert any("provenance_freshness" in "".join(cell.get("source", [])) for cell in notebook["cells"])
+    assert any(
+        "provenance_freshness" in "".join(cell.get("source", []))
+        for cell in notebook["cells"]
+    )
     assert all(
         not (cell.get("outputs") or [])
         or all(output.get("output_type") != "error" for output in cell["outputs"])
