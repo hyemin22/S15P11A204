@@ -203,3 +203,35 @@ def test_exact_candidate_margin_is_still_ambiguous() -> None:
 
     assert resolved[0].state.decision.band is DecisionBand.REVIEW
     assert resolved[1].state.decision.band is DecisionBand.REVIEW
+
+
+def test_lower_candidate_is_downgraded_when_higher_match_requires_review() -> None:
+    evidence = AttributeEvidence(0.9, 0.9, 0.9, 0.9, 0.9, 0.9)
+    candidate_state = update_track(
+        update_track(update_track(None, evidence), evidence),
+        evidence,
+    )
+    review_state = replace(
+        candidate_state,
+        decision=replace(
+            candidate_state.decision,
+            band=DecisionBand.REVIEW,
+            score=0.90,
+        ),
+    )
+    candidate_state = replace(
+        candidate_state,
+        decision=replace(candidate_state.decision, score=0.85),
+    )
+    review = RealtimeMatch(1, BoundingBox(0, 0, 100, 200), 0.9, review_state)
+    candidate = RealtimeMatch(
+        2,
+        BoundingBox(100, 0, 200, 200),
+        0.9,
+        candidate_state,
+    )
+
+    resolved = resolve_frame_ambiguity((review, candidate))
+
+    assert resolved[0].state.decision.band is DecisionBand.REVIEW
+    assert resolved[1].state.decision.band is DecisionBand.REVIEW

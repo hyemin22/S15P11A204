@@ -195,9 +195,15 @@ def resolve_frame_ambiguity(
         top.state.decision.score - runner_up.state.decision.score,
         4,
     )
+    has_candidate = any(
+        match.state.decision.band is DecisionBand.CANDIDATE
+        for match in matches
+    )
+    if not has_candidate:
+        return matches
     if (
-        top.state.decision.band is not DecisionBand.CANDIDATE
-        or margin > thresholds.candidate_margin
+        top.state.decision.band is DecisionBand.CANDIDATE
+        and margin > thresholds.candidate_margin
     ):
         return matches
     resolved: list[RealtimeMatch] = []
