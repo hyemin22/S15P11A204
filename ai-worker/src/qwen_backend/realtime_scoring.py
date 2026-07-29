@@ -20,7 +20,7 @@ class DecisionThresholds:
     candidate: float = 0.70
     review: float = 0.52
     required_color: float = 0.45
-    required_semantic: float = 0.35
+    required_semantic: float = 0.55
     stable_observations: int = 3
     smoothing_alpha: float = 0.35
     candidate_margin: float = 0.08
@@ -197,6 +197,15 @@ def resolve_frame_ambiguity(
         or margin >= thresholds.candidate_margin
     ):
         return matches
-    review_decision = replace(top.state.decision, band=DecisionBand.REVIEW)
-    review_state = replace(top.state, decision=review_decision)
-    return (replace(top, state=review_state), *matches[1:])
+    resolved: list[RealtimeMatch] = []
+    for match in matches:
+        if match.state.decision.band is DecisionBand.CANDIDATE:
+            review_decision = replace(
+                match.state.decision,
+                band=DecisionBand.REVIEW,
+            )
+            review_state = replace(match.state, decision=review_decision)
+            resolved.append(replace(match, state=review_state))
+        else:
+            resolved.append(match)
+    return tuple(resolved)

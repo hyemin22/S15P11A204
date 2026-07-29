@@ -84,6 +84,22 @@ def test_candidate_is_blocked_when_reported_hair_is_absent() -> None:
     assert decision.required_semantic_score == 0.05
 
 
+def test_candidate_is_blocked_when_required_semantic_evidence_favors_opposite() -> None:
+    evidence = AttributeEvidence(
+        top_color=0.95,
+        bottom_color=0.95,
+        glasses=0.90,
+        hair=0.49,
+        upper_style=0.90,
+        holistic=0.90,
+    )
+
+    decision = evaluate_attributes(evidence)
+
+    assert decision.band is DecisionBand.REVIEW
+    assert decision.required_semantic_score == 0.49
+
+
 def test_temporal_candidate_requires_three_consistent_observations() -> None:
     # Given
     evidence = AttributeEvidence(
@@ -165,3 +181,4 @@ def test_close_runner_up_downgrades_top_candidate_to_review() -> None:
     resolved = resolve_frame_ambiguity((top, runner_up))
 
     assert resolved[0].state.decision.band is DecisionBand.REVIEW
+    assert resolved[1].state.decision.band is DecisionBand.REVIEW

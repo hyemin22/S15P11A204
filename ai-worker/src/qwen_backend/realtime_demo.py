@@ -17,7 +17,7 @@ from qwen_backend.realtime_models import (
 )
 from qwen_backend.realtime_vision import RealtimeVisionConfig, RealtimeVisionEngine
 
-WINDOW_NAME = "EYES:ON U - 실시간 실종자 후보 탐색"
+WINDOW_NAME = "EYES:ON U - 실시간 인상착의 유사도 탐색"
 app = typer.Typer(add_completion=False, no_args_is_help=True)
 console = Console()
 

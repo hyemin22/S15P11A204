@@ -39,9 +39,9 @@ def _font(size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
 
 def _band_style(band: DecisionBand) -> tuple[str, tuple[int, int, int]]:
     styles = {
-        DecisionBand.CANDIDATE: ("실종자 후보", DANGER),
-        DecisionBand.REVIEW: ("검토 필요", WARNING),
-        DecisionBand.MISMATCH: ("불일치", SUCCESS),
+        DecisionBand.CANDIDATE: ("인상착의 유사도 높음", DANGER),
+        DecisionBand.REVIEW: ("인상착의 재검토", WARNING),
+        DecisionBand.MISMATCH: ("인상착의 유사도 낮음", SUCCESS),
     }
     return styles[band]
 
@@ -156,7 +156,7 @@ def render_dashboard(
     panel_x = FRAME_WIDTH + 34
     draw.rectangle((FRAME_WIDTH, 0, FRAME_WIDTH + PANEL_WIDTH, FRAME_HEIGHT), fill=PANEL)
     draw.text((panel_x, 28), "EYES:ON U", font=title_font, fill=TEXT)
-    draw.text((panel_x, 68), "실시간 실종자 후보 탐색", font=heading_font, fill=ACCENT)
+    draw.text((panel_x, 68), "실시간 인상착의 유사도 탐색", font=heading_font, fill=ACCENT)
     draw.text((panel_x, 112), "신고 인상착의", font=small_font, fill=MUTED)
     profile_end = _draw_wrapped(
         draw,
@@ -181,7 +181,7 @@ def render_dashboard(
         draw.rectangle(scaled, outline=color, width=4)
         tag = (
             f"{label}  Track {match.track_id}  "
-            f"후보점수 {match.state.decision.score * 100:.1f}"
+            f"유사도점수 {match.state.decision.score * 100:.1f}"
         )
         tag_width = round(draw.textlength(tag, font=body_font)) + 20
         tag_top = max(4, scaled[1] - 34)
@@ -197,13 +197,13 @@ def render_dashboard(
         label, color = _band_style(top.state.decision.band)
         draw.text(
             (panel_x, profile_end + 34),
-            "현재 최고 후보 · 휴리스틱 점수(확률 아님)",
+            "현재 최고 유사 항목 · 휴리스틱 점수(확률 아님)",
             font=small_font,
             fill=MUTED,
         )
         draw.text(
             (panel_x, profile_end + 56),
-            f"{label}  후보점수 {top.state.decision.score * 100:.1f}",
+            f"{label}  유사도점수 {top.state.decision.score * 100:.1f}",
             font=heading_font,
             fill=color,
         )
