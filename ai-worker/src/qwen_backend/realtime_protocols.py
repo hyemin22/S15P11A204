@@ -34,6 +34,7 @@ class ProcessorFactory(Protocol):
     def from_pretrained(
         pretrained_model_name_or_path: str,
         *,
+        revision: str,
         local_files_only: bool,
         use_fast: bool,
     ) -> ClipProcessor: ...
@@ -44,8 +45,10 @@ class ClipModelFactory(Protocol):
     def from_pretrained(
         pretrained_model_name_or_path: str,
         *,
+        revision: str,
         dtype: torch.dtype,
         local_files_only: bool,
+        use_safetensors: bool,
     ) -> CLIPModel: ...
 
 

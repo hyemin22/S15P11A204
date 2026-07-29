@@ -8,6 +8,13 @@ from qwen_backend.realtime_model_security import ModelWeightError, verified_yolo
 from qwen_backend.realtime_vision import RealtimeVisionConfig
 
 
+def test_clip_revision_is_pinned_to_immutable_commit() -> None:
+    config = RealtimeVisionConfig()
+
+    assert config.clip_revision == "32bd64288804d66eefd0ccbe215aa642df71cc41"
+    assert len(config.clip_revision) == 40
+
+
 def _write_manifest(path: Path, model_name: str, sha256: str) -> None:
     path.write_text(
         json.dumps({"models": {model_name: {"sha256": sha256}}}),

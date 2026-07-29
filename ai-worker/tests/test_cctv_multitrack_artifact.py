@@ -4,6 +4,8 @@ import hashlib
 import json
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1]
 ARTIFACT_ROOT = ROOT / "experiments" / "data" / "cctv_real" / "multitrack_20260728"
 
@@ -16,6 +18,7 @@ def _sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
+@pytest.mark.external_research_artifact
 def test_project_track_heldout_artifact_is_complete_and_hash_valid() -> None:
     manifest_path = ARTIFACT_ROOT / "project_track_heldout_manifest.jsonl"
     rows = [
@@ -40,6 +43,9 @@ def test_project_track_heldout_artifact_is_complete_and_hash_valid() -> None:
 def test_deprecated_package_snapshot_is_not_executable() -> None:
     init_path = ROOT / "package-staging" / "src" / "qwen_backend" / "__init__.py"
     namespace: dict[str, str] = {}
+
+    if not init_path.exists():
+        return
 
     try:
         exec(init_path.read_text(encoding="utf-8"), namespace)

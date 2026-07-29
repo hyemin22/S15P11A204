@@ -53,8 +53,12 @@ realtime = [
 default-groups = ["dev"]
 
 [tool.pytest.ini_options]
+addopts = "-m 'not external_research_artifact'"
 pythonpath = ["src", "."]
 testpaths = ["tests"]
+markers = [
+  "external_research_artifact: requires the separately managed CCTV research-data bundle",
+]
 
 [tool.ruff]
 line-length = 100

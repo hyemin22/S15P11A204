@@ -2,6 +2,8 @@ import hashlib
 import json
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -17,6 +19,7 @@ def _sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
+@pytest.mark.external_research_artifact
 def test_person_crop_manifest_is_fresh_and_paired() -> None:
     manifest_path = ROOT / "experiments/data/cctv_proxy/person_only/crop_manifest.jsonl"
     rows = [
@@ -31,6 +34,7 @@ def test_person_crop_manifest_is_fresh_and_paired() -> None:
     assert len({(row["dataset"], row["image"]) for row in rows}) == 45
 
 
+@pytest.mark.external_research_artifact
 def test_comparison_contains_group_bootstrap_and_provenance() -> None:
     comparison = _json("experiments/results/cctv_person_crop_comparison.json")
     assert (
@@ -56,6 +60,7 @@ def test_comparison_contains_group_bootstrap_and_provenance() -> None:
         assert model["provenance"]["crop_result_sha256"]
 
 
+@pytest.mark.external_research_artifact
 def test_executed_notebook_has_no_error_outputs_and_declares_dependencies() -> None:
     notebook = _json("experiments/cctv_person_crop_comparison.executed.ipynb")
     assert notebook["metadata"]["dependencies"]["packages"]
@@ -81,6 +86,7 @@ def test_analysis_source_enforces_pair_identity_and_group_resampling() -> None:
     assert "_safe_output_path" in source
 
 
+@pytest.mark.external_research_artifact
 def test_notebook_source_restricts_output_path_and_keeps_qwen_original_default() -> None:
     source = (ROOT / "experiments/cctv_person_crop_notebook_builder.py").read_text(encoding="utf-8")
     assert "_safe_notebook_output" in source

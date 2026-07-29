@@ -78,14 +78,19 @@ API와 저장소 연동 계약은 다음 문서에 정리되어 있습니다.
 ## 검증
 
 ```powershell
-uv run --group realtime pytest -q `
-  tests/test_realtime_scoring.py `
-  tests/test_candidate_runtime_contract.py `
-  tests/test_candidate_model_selection.py
-
+uv run --group realtime pytest -q
 uv run --group realtime ruff check src tests
 uv run --group realtime basedpyright
 uv lock --check
+```
+
+기본 테스트는 모델 가중치·원본 CCTV crop·대형 실행 노트북 없이 재현 가능한 배포 계약만
+실행합니다. 별도 연구 데이터 번들이 준비된 환경에서는 다음 명령으로 보존된
+track-heldout/person-crop 산출물 계약도 검증합니다.
+
+```powershell
+uv run --group realtime pytest -q -m external_research_artifact `
+  -o "addopts="
 ```
 
 실시간 데모의 CLI 경계도 확인합니다.

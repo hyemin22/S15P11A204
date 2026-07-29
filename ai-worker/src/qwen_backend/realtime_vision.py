@@ -36,6 +36,7 @@ os.environ["ULTRALYTICS_SAFE_LOAD"] = "1"
 @dataclass(frozen=True, slots=True)
 class RealtimeVisionConfig:
     clip_checkpoint: str = "openai/clip-vit-large-patch14"
+    clip_revision: str = "32bd64288804d66eefd0ccbe215aa642df71cc41"
     yolo_weights: str = "models/yolo11n.pt"
     model_directory: str = "models"
     model_manifest: str = "configs/realtime_model_manifest.json"
@@ -57,14 +58,17 @@ class ClipAttributeScorer:
         processor_factory = cast(ProcessorFactory, AutoProcessor)
         self._processor = processor_factory.from_pretrained(
             config.clip_checkpoint,
+            revision=config.clip_revision,
             local_files_only=True,
             use_fast=False,
         )
         model_factory = cast(ClipModelFactory, CLIPModel)
         model = model_factory.from_pretrained(
             config.clip_checkpoint,
+            revision=config.clip_revision,
             dtype=torch.float16,
             local_files_only=True,
+            use_safetensors=True,
         )
         self._model = cast(
             CLIPModel,
