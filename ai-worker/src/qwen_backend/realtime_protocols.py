@@ -9,6 +9,8 @@ from numpy.typing import NDArray
 from PIL import Image
 from transformers import CLIPModel
 
+from qwen_backend.realtime_models import AttributeEvidence
+
 
 class ClipProcessor(Protocol):
     @overload
@@ -81,3 +83,19 @@ class Detector(Protocol):
         device: str,
         verbose: bool,
     ) -> Sequence[TrackingResult]: ...
+
+
+class AttributeScorer(Protocol):
+    def score(self, crop_bgr: NDArray[np.uint8]) -> AttributeEvidence: ...
+
+
+class IdentityScorer(Protocol):
+    @property
+    def has_anchor(self) -> bool: ...
+
+    @property
+    def mode_label(self) -> str: ...
+
+    def enroll(self, crop_bgr: NDArray[np.uint8]) -> None: ...
+
+    def similarity(self, crop_bgr: NDArray[np.uint8]) -> float | None: ...

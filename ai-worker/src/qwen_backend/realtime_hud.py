@@ -104,16 +104,22 @@ def _draw_attribute_bars(
         )
         return
     evidence = inference.matches[0].state.evidence
-    rows = (
-        (profile.top_color_label_ko, evidence.top_color),
-        (profile.bottom_color_label_ko, evidence.bottom_color),
-        ("안경", evidence.glasses),
-        (profile.hair_label_ko, evidence.hair),
-        (profile.upper_style_label_ko, evidence.upper_style),
-        ("전체 문장", evidence.holistic),
-    )
+    rows: list[tuple[str, float | None]] = []
+    if profile.requirements.top_color:
+        rows.append((profile.top_color_label_ko, evidence.top_color))
+    if profile.requirements.bottom_color:
+        rows.append((profile.bottom_color_label_ko, evidence.bottom_color))
+    if profile.requirements.glasses:
+        rows.append((profile.glasses_label_ko, evidence.glasses))
+    if profile.requirements.hair:
+        rows.append((profile.hair_label_ko, evidence.hair))
+    if profile.requirements.upper_style:
+        rows.append((profile.upper_style_label_ko, evidence.upper_style))
+    rows.append(("전체 인상착의", evidence.holistic))
+    if evidence.identity is not None:
+        rows.append(("SOLIDER 동일인", evidence.identity))
     for index, (label, score) in enumerate(rows):
-        y = start_y + index * 44
+        y = start_y + index * 40
         draw.text((panel_x, y), label, font=label_font, fill=TEXT)
         value_text = "관측 불가" if score is None else f"{score * 100:5.1f}점"
         draw.text(
@@ -180,10 +186,12 @@ def render_dashboard(
             offset_y + round(box.bottom * scale),
         )
         draw.rectangle(scaled, outline=color, width=4)
-        tag = (
-            f"{label}  Track {match.track_id}  "
-            f"유사도점수 {match.state.decision.score * 100:.1f}"
-        )
+        short_label = {
+            DecisionBand.CANDIDATE: "후보",
+            DecisionBand.REVIEW: "검토",
+            DecisionBand.MISMATCH: "낮음",
+        }[match.state.decision.band]
+        tag = f"{short_label}  T{match.track_id}  {match.state.decision.score * 100:.1f}"
         tag_width = round(draw.textlength(tag, font=body_font)) + 20
         tag_top = max(4, scaled[1] - 34)
         draw.rounded_rectangle(
@@ -219,7 +227,7 @@ def render_dashboard(
         start_y=bars_y,
     )
 
-    footer_y = FRAME_HEIGHT - 78
+    footer_y = FRAME_HEIGHT - 100
     draw.line((panel_x, footer_y - 14, panel_x + 390, footer_y - 14), fill=(48, 59, 76))
     draw.text(
         (panel_x, footer_y),
@@ -234,9 +242,20 @@ def render_dashboard(
     )
     draw.text(
         (panel_x, footer_y + 23),
-        f"{device_name}  |  {save_status}",
+        device_name,
         font=footer_font,
         fill=MUTED,
     )
-    draw.text((panel_x, footer_y + 46), "Q/ESC 종료  ·  S 화면 저장", font=footer_font, fill=TEXT)
+    draw.text(
+        (panel_x, footer_y + 46),
+        inference.identity_mode,
+        font=footer_font,
+        fill=MUTED,
+    )
+    draw.text(
+        (panel_x, footer_y + 69),
+        f"{save_status}  |  Q/ESC 종료  ·  S 화면 저장",
+        font=footer_font,
+        fill=TEXT,
+    )
     return cv2.cvtColor(np.asarray(canvas), cv2.COLOR_RGB2BGR)

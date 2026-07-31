@@ -2,30 +2,29 @@ from __future__ import annotations
 
 import os
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from pathlib import Path
 from typing import cast
 
 import numpy as np
-import torch
-from PIL import Image
-from transformers import AutoProcessor, CLIPModel
 
+from qwen_backend.realtime_clip_scorer import ClipAttributeScorer
+from qwen_backend.realtime_identity import SoliderIdentityScorer
 from qwen_backend.realtime_model_security import verified_yolo_weights
 from qwen_backend.realtime_models import (
     AppearanceProfile,
-    AttributeEvidence,
     BoundingBox,
+    DecisionBand,
     FrameInference,
     RealtimeMatch,
     TrackState,
 )
 from qwen_backend.realtime_protocols import (
-    ClipModelFactory,
+    AttributeScorer,
     Detector,
-    ProcessorFactory,
+    IdentityScorer,
 )
 from qwen_backend.realtime_scoring import (
-    color_match_score,
     resolve_frame_ambiguity,
     update_track,
 )
@@ -37,7 +36,10 @@ os.environ["ULTRALYTICS_SAFE_LOAD"] = "1"
 class RealtimeVisionConfig:
     clip_checkpoint: str = "openai/clip-vit-large-patch14"
     clip_revision: str = "32bd64288804d66eefd0ccbe215aa642df71cc41"
-    yolo_weights: str = "models/yolo11n.pt"
+    yolo_weights: str = "models/yolo11x.pt"
+    solider_checkpoint: str = "models/solider_reid/swin_base_msmt17.pth"
+    solider_root: str = "external/SOLIDER-REID-runtime-8c08e1c"
+    reference_image: Path | None = None
     model_directory: str = "models"
     model_manifest: str = "configs/realtime_model_manifest.json"
     device: str = "cuda"
@@ -47,106 +49,22 @@ class RealtimeVisionConfig:
     track_ttl_frames: int = 90
 
 
-class ClipAttributeScorer:
-    def __init__(
-        self,
-        profile: AppearanceProfile,
-        config: RealtimeVisionConfig,
-    ) -> None:
-        self._profile = profile
-        self._device = torch.device(config.device)
-        processor_factory = cast(ProcessorFactory, AutoProcessor)
-        self._processor = processor_factory.from_pretrained(
-            config.clip_checkpoint,
-            revision=config.clip_revision,
-            local_files_only=True,
-            use_fast=False,
-        )
-        model_factory = cast(ClipModelFactory, CLIPModel)
-        model = model_factory.from_pretrained(
-            config.clip_checkpoint,
-            revision=config.clip_revision,
-            dtype=torch.float16,
-            local_files_only=True,
-            use_safetensors=True,
-        )
-        self._model = cast(
-            CLIPModel,
-            torch.nn.Module.to(model, device=self._device),
-        ).eval()
-        prompts = (
-            profile.clip_query_en,
-            profile.exclusion_query_en,
-            "a close-up portrait with clearly visible eyeglass frames",
-            "a close-up portrait with bare eyes and unobstructed face",
-            profile.hair_positive_en,
-            profile.hair_negative_en,
-            profile.upper_style_positive_en,
-            profile.upper_style_negative_en,
-        )
-        text_inputs = self._processor(text=prompts, return_tensors="pt", padding=True)
-        text_inputs = {name: value.to(self._device) for name, value in text_inputs.items()}
-        with torch.inference_mode():
-            features = self._model.get_text_features(**text_inputs)
-            self._text_features = torch.nn.functional.normalize(features, dim=-1)
-            self._logit_scale = self._model.logit_scale.exp().clamp(max=100.0)
-
-    @staticmethod
-    def _regions(crop_bgr: np.ndarray) -> tuple[np.ndarray, ...]:
-        height, width = crop_bgr.shape[:2]
-        head = crop_bgr[
-            : max(1, round(height * 0.36)),
-            round(width * 0.16) : max(round(width * 0.84), 1),
-        ]
-        upper = crop_bgr[
-            round(height * 0.18) : max(round(height * 0.62), 1),
-            round(width * 0.10) : max(round(width * 0.90), 1),
-        ]
-        lower = crop_bgr[
-            round(height * 0.52) : max(round(height * 0.98), 1),
-            round(width * 0.16) : max(round(width * 0.84), 1),
-        ]
-        return crop_bgr, head, upper, lower
-
-    def score(self, crop_bgr: np.ndarray) -> AttributeEvidence:
-        full, head, upper, lower = self._regions(crop_bgr)
-        height, width = crop_bgr.shape[:2]
-        pants_are_visible = height >= width * 1.3
-        images = [
-            Image.fromarray(np.ascontiguousarray(region[:, :, ::-1]))
-            for region in (full, head, upper)
-        ]
-        image_inputs = self._processor(images=images, return_tensors="pt")
-        pixel_values = image_inputs["pixel_values"].to(
-            self._device,
-            dtype=self._model.dtype,
-        )
-        with torch.inference_mode():
-            features = self._model.get_image_features(
-                pixel_values=cast(torch.FloatTensor, pixel_values)
-            )
-            image_features = torch.nn.functional.normalize(features, dim=-1)
-            logits = self._logit_scale * image_features @ self._text_features.T
-
-        def pair_score(image_index: int, positive: int, negative: int) -> float:
-            pair = logits[image_index, [positive, negative]].float()
-            return float(torch.softmax(pair, dim=0)[0].cpu())
-
-        return AttributeEvidence(
-            top_color=color_match_score(upper, target=self._profile.top_color_target),
-            bottom_color=(
-                color_match_score(lower, target=self._profile.bottom_color_target)
-                if pants_are_visible
-                else None
-            ),
-            glasses=pair_score(1, 2, 3),
-            hair=pair_score(1, 4, 5),
-            upper_style=pair_score(2, 6, 7),
-            holistic=pair_score(0, 0, 1),
-        )
+@dataclass(frozen=True, slots=True)
+class RealtimeVisionDependencies:
+    detector: Detector
+    scorer: AttributeScorer
+    identity: IdentityScorer
 
 
 class RealtimeVisionEngine:
+    _config: RealtimeVisionConfig
+    _profile: AppearanceProfile
+    _detector: Detector
+    _scorer: AttributeScorer
+    _identity: IdentityScorer
+    _states: dict[int, TrackState]
+    _last_scored: dict[int, int]
+
     def __init__(
         self,
         profile: AppearanceProfile,
@@ -155,10 +73,29 @@ class RealtimeVisionEngine:
         from ultralytics import YOLO
 
         self._config = config
+        self._profile = profile
         self._detector = cast(Detector, YOLO(verified_yolo_weights(config)))
         self._scorer = ClipAttributeScorer(profile, config)
-        self._states: dict[int, TrackState] = {}
-        self._last_scored: dict[int, int] = {}
+        self._identity = SoliderIdentityScorer(config)
+        self._states = {}
+        self._last_scored = {}
+
+    @classmethod
+    def from_components(
+        cls,
+        profile: AppearanceProfile,
+        config: RealtimeVisionConfig,
+        dependencies: RealtimeVisionDependencies,
+    ) -> RealtimeVisionEngine:
+        engine = cls.__new__(cls)
+        engine._config = config
+        engine._profile = profile
+        engine._detector = dependencies.detector
+        engine._scorer = dependencies.scorer
+        engine._identity = dependencies.identity
+        engine._states = {}
+        engine._last_scored = {}
+        return engine
 
     def _expire_stale_tracks(self, frame_number: int) -> None:
         stale_track_ids = tuple(
@@ -187,12 +124,17 @@ class RealtimeVisionEngine:
         boxes = result.boxes
         if boxes is None or boxes.id is None:
             elapsed = (time.perf_counter() - started) * 1_000
-            return FrameInference(matches=(), inference_ms=elapsed)
+            return FrameInference(
+                matches=(),
+                inference_ms=elapsed,
+                identity_mode=self._identity.mode_label,
+            )
 
         coordinates = boxes.xyxy.detach().cpu().numpy().astype(np.int32)
         confidences = boxes.conf.detach().cpu().numpy().astype(np.float32)
         track_ids = boxes.id.detach().cpu().numpy().astype(np.int32)
         matches: list[RealtimeMatch] = []
+        scored_crops: dict[int, np.ndarray] = {}
         height, width = frame_bgr.shape[:2]
         for coordinates_row, confidence, track_id in zip(
             coordinates,
@@ -218,9 +160,25 @@ class RealtimeVisionEngine:
                 >= self._config.score_every_frames
             )
             if should_score:
-                state = update_track(previous, self._scorer.score(crop))
+                evidence = self._scorer.score(crop)
+                anchor_ready = self._identity.has_anchor
+                if anchor_ready:
+                    evidence = replace(
+                        evidence,
+                        identity=self._identity.similarity(crop),
+                    )
+                requirements = replace(
+                    self._profile.requirements,
+                    identity=anchor_ready,
+                )
+                state = update_track(
+                    previous,
+                    evidence,
+                    requirements=requirements,
+                )
                 self._states[track_id] = state
                 self._last_scored[track_id] = frame_number
+                scored_crops[track_id] = crop
             else:
                 assert previous is not None
                 state = previous
@@ -233,6 +191,20 @@ class RealtimeVisionEngine:
                 )
             )
         matches.sort(key=lambda item: item.state.decision.score, reverse=True)
-        elapsed = (time.perf_counter() - started) * 1_000
         resolved = resolve_frame_ambiguity(tuple(matches))
-        return FrameInference(matches=resolved, inference_ms=elapsed)
+        if not self._identity.has_anchor:
+            enrollment_candidates = [
+                match
+                for match in resolved
+                if match.track_id in scored_crops
+                and match.state.decision.band is DecisionBand.CANDIDATE
+            ]
+            if len(enrollment_candidates) == 1:
+                enrollment_candidate = enrollment_candidates[0]
+                self._identity.enroll(scored_crops[enrollment_candidate.track_id])
+        elapsed = (time.perf_counter() - started) * 1_000
+        return FrameInference(
+            matches=resolved,
+            inference_ms=elapsed,
+            identity_mode=self._identity.mode_label,
+        )

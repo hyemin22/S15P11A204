@@ -2,12 +2,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 
-import numpy as np
-from numpy.typing import NDArray
-
 from qwen_backend.realtime_models import (
+    AppearanceRequirements,
     AttributeEvidence,
-    ColorTarget,
     DecisionBand,
     MatchDecision,
     RealtimeMatch,
@@ -21,54 +18,24 @@ class DecisionThresholds:
     review: float = 0.52
     required_color: float = 0.45
     required_semantic: float = 0.55
+    required_identity: float = 0.60
     stable_observations: int = 3
     smoothing_alpha: float = 0.35
     candidate_margin: float = 0.08
 
 
 DEFAULT_THRESHOLDS = DecisionThresholds()
+DEFAULT_REQUIREMENTS = AppearanceRequirements.default_demo()
 
 
 def _clamp(score: float) -> float:
     return min(1.0, max(0.0, score))
 
 
-def color_match_score(region_bgr: NDArray[np.uint8], *, target: ColorTarget) -> float:
-    if region_bgr.size == 0:
-        return 0.0
-    pixels = region_bgr.reshape(-1, 3).astype(np.float32)
-    blue = pixels[:, 0]
-    green = pixels[:, 1]
-    red = pixels[:, 2]
-
-    if target == "navy":
-        mask = (
-            (blue >= 45.0)
-            & (blue <= 180.0)
-            & (blue >= green * 1.25)
-            & (blue >= red * 1.55)
-            & (green <= 130.0)
-        )
-    elif target == "black":
-        maximum = pixels.max(axis=1)
-        minimum = pixels.min(axis=1)
-        mask = (maximum <= 70.0) & ((maximum - minimum) <= 45.0)
-    else:
-        maximum = pixels.max(axis=1)
-        minimum = pixels.min(axis=1)
-        brightness = pixels.mean(axis=1)
-        mask = (
-            (brightness >= 75.0)
-            & (brightness <= 190.0)
-            & ((maximum - minimum) <= 32.0)
-        )
-
-    return _clamp(float(np.mean(mask)) * 1.6)
-
-
 def evaluate_attributes(
     evidence: AttributeEvidence,
     thresholds: DecisionThresholds = DEFAULT_THRESHOLDS,
+    requirements: AppearanceRequirements = DEFAULT_REQUIREMENTS,
 ) -> MatchDecision:
     weighted_evidence = (
         (evidence.top_color, 0.24),
@@ -77,6 +44,7 @@ def evaluate_attributes(
         (evidence.hair, 0.14),
         (evidence.upper_style, 0.14),
         (evidence.holistic, 0.10),
+        (evidence.identity, 0.25),
     )
     observed = tuple(
         (value, weight) for value, weight in weighted_evidence if value is not None
@@ -87,22 +55,40 @@ def evaluate_attributes(
         if observed_weight
         else 0.0
     )
-    top_color = evidence.top_color
-    bottom_color = evidence.bottom_color
-    required_color_score: float | None
-    if top_color is None or bottom_color is None:
-        required_color_score = None
-    else:
-        required_color_score = min(top_color, bottom_color)
-    required_colors_known = required_color_score is not None
-    glasses = evidence.glasses
-    hair = evidence.hair
-    upper_style = evidence.upper_style
-    required_semantic_score: float | None
-    if glasses is None or hair is None or upper_style is None:
-        required_semantic_score = None
-    else:
-        required_semantic_score = min(glasses, hair, upper_style)
+    required_colors = tuple(
+        value
+        for required, value in (
+            (requirements.top_color, evidence.top_color),
+            (requirements.bottom_color, evidence.bottom_color),
+        )
+        if required
+    )
+    required_semantics = tuple(
+        value
+        for required, value in (
+            (requirements.glasses, evidence.glasses),
+            (requirements.hair, evidence.hair),
+            (requirements.upper_style, evidence.upper_style),
+        )
+        if required
+    )
+    required_color_score = (
+        None
+        if any(value is None for value in required_colors)
+        else min((value for value in required_colors if value is not None), default=1.0)
+    )
+    required_semantic_score = (
+        None
+        if any(value is None for value in required_semantics)
+        else min((value for value in required_semantics if value is not None), default=1.0)
+    )
+    identity_passes = (
+        not requirements.identity
+        or (
+            evidence.identity is not None
+            and evidence.identity >= thresholds.required_identity
+        )
+    )
 
     if (
         score >= thresholds.candidate
@@ -110,9 +96,10 @@ def evaluate_attributes(
         and required_color_score >= thresholds.required_color
         and required_semantic_score is not None
         and required_semantic_score >= thresholds.required_semantic
+        and identity_passes
     ):
         band = DecisionBand.CANDIDATE
-    elif not required_colors_known or required_semantic_score is None:
+    elif required_color_score is None or required_semantic_score is None:
         band = DecisionBand.REVIEW
     elif score >= thresholds.review:
         band = DecisionBand.REVIEW
@@ -152,6 +139,7 @@ def _smooth(
         hair=_smooth_value(previous.hair, current.hair, alpha),
         upper_style=_smooth_value(previous.upper_style, current.upper_style, alpha),
         holistic=_smooth_value(previous.holistic, current.holistic, alpha),
+        identity=_smooth_value(previous.identity, current.identity, alpha),
     )
 
 
@@ -159,6 +147,7 @@ def update_track(
     previous: TrackState | None,
     evidence: AttributeEvidence,
     thresholds: DecisionThresholds = DEFAULT_THRESHOLDS,
+    requirements: AppearanceRequirements = DEFAULT_REQUIREMENTS,
 ) -> TrackState:
     smoothed = (
         evidence
@@ -166,7 +155,7 @@ def update_track(
         else _smooth(previous.evidence, evidence, thresholds.smoothing_alpha)
     )
     observations = 1 if previous is None else previous.observations + 1
-    decision = evaluate_attributes(smoothed, thresholds)
+    decision = evaluate_attributes(smoothed, thresholds, requirements)
     if (
         decision.band is DecisionBand.CANDIDATE
         and observations < thresholds.stable_observations

@@ -2,8 +2,10 @@ from dataclasses import replace
 
 import numpy as np
 
+from qwen_backend.realtime_color_scoring import color_match_score
 from qwen_backend.realtime_models import (
     AppearanceProfile,
+    AppearanceRequirements,
     AttributeEvidence,
     BoundingBox,
     DecisionBand,
@@ -11,7 +13,6 @@ from qwen_backend.realtime_models import (
     TrackState,
 )
 from qwen_backend.realtime_scoring import (
-    color_match_score,
     evaluate_attributes,
     resolve_frame_ambiguity,
     update_track,
@@ -175,6 +176,53 @@ def test_unobserved_current_required_attribute_forces_review() -> None:
 
     assert second.evidence.bottom_color is None
     assert second.decision.band is DecisionBand.REVIEW
+
+
+def test_unspecified_attributes_do_not_block_candidate() -> None:
+    requirements = AppearanceRequirements(
+        top_color=True,
+        bottom_color=False,
+        glasses=False,
+        hair=False,
+        upper_style=True,
+        identity=False,
+    )
+    evidence = AttributeEvidence(
+        top_color=0.92,
+        bottom_color=None,
+        glasses=None,
+        hair=None,
+        upper_style=0.88,
+        holistic=0.90,
+    )
+
+    decision = evaluate_attributes(evidence, requirements=requirements)
+
+    assert decision.band is DecisionBand.CANDIDATE
+
+
+def test_solider_identity_gate_blocks_different_person() -> None:
+    requirements = AppearanceRequirements(
+        top_color=True,
+        bottom_color=False,
+        glasses=False,
+        hair=False,
+        upper_style=True,
+        identity=True,
+    )
+    evidence = AttributeEvidence(
+        top_color=0.92,
+        bottom_color=None,
+        glasses=None,
+        hair=None,
+        upper_style=0.88,
+        holistic=0.90,
+        identity=0.40,
+    )
+
+    decision = evaluate_attributes(evidence, requirements=requirements)
+
+    assert decision.band is DecisionBand.REVIEW
 
 
 def test_close_runner_up_downgrades_top_candidate_to_review() -> None:

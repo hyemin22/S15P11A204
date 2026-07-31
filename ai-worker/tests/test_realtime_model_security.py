@@ -37,7 +37,10 @@ def test_verified_yolo_weights_accepts_manifested_local_file(
         weights_path.name,
         hashlib.sha256(weights_path.read_bytes()).hexdigest(),
     )
-    config = RealtimeVisionConfig(model_manifest=manifest_path.name)
+    config = RealtimeVisionConfig(
+        yolo_weights="models/yolo11n.pt",
+        model_manifest=manifest_path.name,
+    )
 
     verified = verified_yolo_weights(config)
 
@@ -68,7 +71,10 @@ def test_verified_yolo_weights_rejects_hash_mismatch(
     weights_path.write_bytes(b"tampered")
     manifest_path = tmp_path / "manifest.json"
     _write_manifest(manifest_path, weights_path.name, "0" * 64)
-    config = RealtimeVisionConfig(model_manifest=manifest_path.name)
+    config = RealtimeVisionConfig(
+        yolo_weights="models/yolo11n.pt",
+        model_manifest=manifest_path.name,
+    )
 
     with pytest.raises(ModelWeightError, match="sha256_mismatch"):
         verified_yolo_weights(config)
