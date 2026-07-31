@@ -1,5 +1,6 @@
 package com.ssafy.eyesonu;
 
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
@@ -7,8 +8,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.ssafy.eyesonu.admin.mapper.AdminMapper;
 import com.ssafy.eyesonu.audit.mapper.AuditLogMapper;
-import com.ssafy.eyesonu.caseinquiry.mapper.CaseInquiryMapper;
 import com.ssafy.eyesonu.common.config.SwaggerConfig;
+import com.ssafy.eyesonu.missingcase.mapper.CaseStatusInquiryMapper;
+import com.ssafy.eyesonu.missingcase.mapper.MissingCaseMapper;
+import com.ssafy.eyesonu.mediaserver.mapper.MediaServerMapper;
+import com.ssafy.eyesonu.camera.mapper.CameraMapper;
+import com.ssafy.eyesonu.recording.mapper.RecordingMapper;
+import com.ssafy.eyesonu.missingcase.service.CaseCommandService;
+import com.ssafy.eyesonu.missingcase.service.CasePhotoService;
+import com.ssafy.eyesonu.missingcase.service.CaseQueryService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -39,7 +47,28 @@ class SwaggerDocumentationTests {
 	private AuditLogMapper auditLogMapper;
 
 	@MockitoBean
-	private CaseInquiryMapper caseInquiryMapper;
+	private CaseStatusInquiryMapper caseStatusInquiryMapper;
+
+	@MockitoBean
+	private MissingCaseMapper missingCaseMapper;
+
+	@MockitoBean
+	private MediaServerMapper mediaServerMapper;
+
+	@MockitoBean
+	private CameraMapper cameraMapper;
+
+	@MockitoBean
+	private RecordingMapper recordingMapper;
+
+	@MockitoBean
+	private CaseCommandService caseCommandService;
+
+	@MockitoBean
+	private CaseQueryService caseQueryService;
+
+	@MockitoBean
+	private CasePhotoService casePhotoService;
 
 	@Test
 	void apiDocsExposeImplementedControllersAndFilterLogoutOnly() throws Exception {
@@ -51,12 +80,41 @@ class SwaggerDocumentationTests {
 				.andExpect(jsonPath("$.paths['/api/v1/auth/admin/login'].post").exists())
 				.andExpect(jsonPath("$.paths['/api/v1/admins/me'].get").exists())
 				.andExpect(jsonPath("$.paths['/api/v1/admins/me'].patch").exists())
+				.andExpect(jsonPath("$.paths['/api/v1/admins'].get").exists())
+				.andExpect(jsonPath("$.paths['/api/v1/admins'].post").exists())
+				.andExpect(jsonPath("$.paths['/api/v1/admins/{adminId}/status'].patch").exists())
 				.andExpect(jsonPath("$.paths['/api/v1/cases/status-inquiries'].post").exists())
+				.andExpect(jsonPath("$.paths['/api/v1/cases'].post").doesNotExist())
+				.andExpect(jsonPath("$.paths['/api/v1/admin/cases'].post").exists())
+				.andExpect(jsonPath("$.paths['/api/v1/admin/cases'].get").exists())
+				.andExpect(jsonPath("$.paths['/api/v1/admin/cases/{caseId}'].get").exists())
+				.andExpect(jsonPath("$.paths['/api/v1/admin/cases/{caseId}'].patch").exists())
+				.andExpect(jsonPath("$.paths['/api/v1/admin/cases/{caseId}/photo'].put").exists())
+				.andExpect(jsonPath("$.paths['/api/v1/admin/cases/{caseId}/photo'].delete").exists())
+				.andExpect(jsonPath("$.paths['/api/v1/admin/cases/{caseId}/status'].patch").exists())
+				.andExpect(jsonPath("$.paths['/api/v1/admin/cases/{caseId}/close'].post").exists())
 				.andExpect(jsonPath("$.paths['/api/v1/auth/admin/logout'].post").exists())
 				.andExpect(jsonPath(
 						"$.paths['/api/v1/device/cameras/{cameraCode}/recordings'].post").exists())
+				.andExpect(jsonPath("$.paths['/api/v1/device/search-targets'].get").exists())
 				.andExpect(jsonPath("$.paths['/api/v1/admin/recordings'].get").exists())
 				.andExpect(jsonPath("$.paths['/api/v1/admin/recordings/{recordingId}'].get").exists())
+				.andExpect(jsonPath("$.paths['/api/v1/admin/cameras'].get").exists())
+				.andExpect(jsonPath("$.paths['/api/v1/admin/cameras'].post").exists())
+				.andExpect(jsonPath("$.paths['/api/v1/admin/cameras/{cameraId}'].get").exists())
+				.andExpect(jsonPath("$.paths['/api/v1/admin/cameras/{cameraId}/name'].patch").exists())
+				.andExpect(jsonPath("$.paths['/api/v1/admin/cameras/{cameraId}'].put").exists())
+				.andExpect(jsonPath("$.paths['/api/v1/admin/cameras/{cameraId}'].patch").doesNotExist())
+				.andExpect(jsonPath("$.paths['/api/v1/admin/cameras'].get.summary")
+						.value("카메라 목록 조회"))
+				.andExpect(jsonPath("$.paths['/api/v1/admin/cameras'].post.summary")
+						.value("카메라 등록"))
+				.andExpect(jsonPath("$.paths['/api/v1/admin/cameras/{cameraId}'].get.summary")
+						.value("카메라 상세 조회"))
+				.andExpect(jsonPath("$.paths['/api/v1/admin/cameras/{cameraId}/name'].patch.summary")
+						.value("카메라 이름 수정"))
+				.andExpect(jsonPath("$.paths['/api/v1/admin/cameras/{cameraId}'].put.summary")
+						.value("카메라 정보·소속 전체 수정"))
 				.andExpect(jsonPath(
 						"$.paths['/api/v1/device/cameras/{cameraCode}/recordings'].patch").doesNotExist())
 				.andExpect(jsonPath(
@@ -71,6 +129,13 @@ class SwaggerDocumentationTests {
 				.andExpect(jsonPath(
 						"$.paths['/api/v1/admins/me'].patch.responses['200']"
 								+ ".content['application/json'].schema['$ref']").exists())
+				.andExpect(jsonPath(
+						"$.paths['/api/v1/admins'].post.responses['201']"
+								+ ".content['application/json'].schema['$ref']").exists())
+				.andExpect(jsonPath("$.paths['/api/v1/admins'].post.responses['503']").exists())
+				.andExpect(jsonPath(
+						"$.paths['/api/v1/admins/{adminId}/status'].patch.responses['503']").exists())
+				.andExpect(jsonPath("$.paths['/api/v1/admins/me'].patch.responses['503']").exists())
 				.andExpect(jsonPath(
 						"$.paths['/api/v1/cases/status-inquiries'].post.responses['200']"
 								+ ".content['application/json'].schema['$ref']").exists())
@@ -100,6 +165,15 @@ class SwaggerDocumentationTests {
 						.formatted(SwaggerConfig.CSRF_SCHEME)).isArray())
 				.andExpect(jsonPath("$.paths['/api/v1/admins/me'].patch.security.length()")
 						.value(1))
+				.andExpect(jsonPath("$.paths['/api/v1/admins'].post.security[0].%s"
+						.formatted(SwaggerConfig.SESSION_SCHEME)).isArray())
+				.andExpect(jsonPath("$.paths['/api/v1/admins'].post.security[0].%s"
+						.formatted(SwaggerConfig.CSRF_SCHEME)).isArray())
+				.andExpect(jsonPath("$.paths['/api/v1/admins'].post.security.length()").value(1))
+				.andExpect(jsonPath("$.paths['/api/v1/admins/{adminId}/status'].patch.security[0].%s"
+						.formatted(SwaggerConfig.SESSION_SCHEME)).isArray())
+				.andExpect(jsonPath("$.paths['/api/v1/admins/{adminId}/status'].patch.security[0].%s"
+						.formatted(SwaggerConfig.CSRF_SCHEME)).isArray())
 				.andExpect(jsonPath("$.paths['/api/v1/auth/admin/logout'].post.security[0].%s"
 						.formatted(SwaggerConfig.CSRF_SCHEME)).isArray())
 				.andExpect(jsonPath("$.paths['/api/v1/auth/admin/logout'].post.responses['204']").exists())
@@ -188,6 +262,20 @@ class SwaggerDocumentationTests {
 						.doesNotExist())
 				.andExpect(jsonPath("$.components.schemas.PageMeta.properties.totalElements").exists())
 				.andExpect(jsonPath("$.components.schemas.PageMeta.properties.totalPages").exists());
+	}
+
+	@Test
+	void caseStatusInquirySchemaPublishesEveryCaseStatus() throws Exception {
+		mockMvc.perform(get("/v3/api-docs"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath(
+						"$.components.schemas.CaseStatusInquiryResponse.properties.status.enum",
+						containsInAnyOrder(
+								"RECEIVED",
+								"SEARCHING",
+								"CANDIDATE_FOUND",
+								"FIELD_SEARCH",
+								"CLOSED")));
 	}
 
 	@Test

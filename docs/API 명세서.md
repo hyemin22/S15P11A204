@@ -17,11 +17,13 @@
 
 | 구분 | 인증 방식 | 주요 권한 |
 | --- | --- | --- |
-| 신고자·경찰서 접수자 | 인증 없음 | 실종 신고 접수, 사건조회번호와 전화번호를 이용한 진행 상황 조회 |
+| 신고자 | 인증 없음 | 관리자가 전달한 사건조회번호와 신고 전화번호를 이용한 진행 상황 조회 |
 | 관리자 | `EYESONU_SESSION` 세션 쿠키 (`ADMIN`) | 사건, 탐색 조건, 미디어 서버, 카메라, 후보, 작업 및 감사 로그 관리 |
+| 최고 관리자 | `EYESONU_SESSION` 세션 쿠키 (`SUPER_ADMIN`) | 모든 관리자 권한과 관리자 계정 생성·조회·활성화·비활성화 |
 | 미디어 서버 | `X-Device-Key: {deviceKey}` (`ROLE_MEDIA_SERVER`) | Heartbeat, 녹화 메타데이터와 Jetson 후보 이벤트 전송 |
 
-> v1에서는 실종 신고와 신고자 진행 상황 조회에 별도 로그인이나 전화번호 인증을 요구하지 않는다.
+> v1 사건 등록은 ADMIN 세션을 가진 관리자만 수행한다. 신고자 진행 상황 조회에는 별도 로그인이나 전화번호 인증을 요구하지 않는다.
+> 신고자 정보는 회원 계정이 아니라 신고 당시 입력값을 보존하는 사건별 스냅샷으로 취급한다.
 
 ---
 
@@ -29,7 +31,7 @@
 
 세부 요청·응답 예시와 업무 규칙은 뒤쪽의 상세 명세에서 확인한다. 아래 경로는 모두 Base URL `/api/v1`을 기준으로 한다.
 
-### 2.1 인증·신고·진행 조회
+### 2.1 인증·진행 조회
 
 | 메서드 | 경로 | 설명 | 주요 요청·필터 | 주요 응답 |
 | --- | --- | --- | --- | --- |
@@ -38,17 +40,22 @@
 | `POST` | `/auth/admin/logout` | 관리자 로그아웃 | CSRF | `204`, `403` |
 | `GET` | `/admins/me` | 로그인 관리자 정보 조회 | 세션 | `200`, `401` |
 | `PATCH` | `/admins/me` | 관리자 정보 수정 | 세션, CSRF, `name`, 비밀번호 변경 정보 | `200`, `400`, `401`, `403`, `503` |
-| `POST` | `/cases` | 인증 없는 실종 신고 접수 | 신고자·실종자·마지막 목격 정보, `photo` | `201`, `400`, `409`, `413`, `415` |
+| `GET` | `/admins` | 관리자 계정 목록 | `SUPER_ADMIN` 세션 | `200`, `401`, `403` |
+| `POST` | `/admins` | 일반 관리자 계정 생성 | `SUPER_ADMIN` 세션, CSRF, `loginId`, `name`, `password` | `201`, `400`, `401`, `403`, `409`, `503` |
+| `PATCH` | `/admins/{adminId}/status` | 관리자 계정 활성화·비활성화 | `SUPER_ADMIN` 세션, CSRF, `enabled` | `200`, `400`, `401`, `403`, `404`, `409`, `503` |
 | `POST` | `/cases/status-inquiries` | 신고자 사건 진행 상황 조회 | `caseNumber`, `phone` | `200`, `400`, `404`, `429`, `503` |
 
 ### 2.2 관리자 사건·탐색·후보
 
 | 메서드 | 경로 | 설명 | 주요 요청·필터 | 주요 응답 |
 | --- | --- | --- | --- | --- |
+| `POST` | `/admin/cases` | 관리자 사건 등록 | 신고자·실종자·구조화 인상착의·마지막 목격 정보 | `201`, `400`, `401`, `403`, `503` |
 | `GET` | `/admin/cases` | 사건 목록 | `status`, `caseNumber`, `missingName`, 신고 기간, 페이지 조건 | `200`, `400` |
 | `GET` | `/admin/cases/{caseId}` | 사건 상세 | `caseId` | `200`, `404` |
-| `PATCH` | `/admin/cases/{caseId}` | 사건 정보 수정 | 신고 내용, 실종자·마지막 목격 정보 | `200`, `400`, `404`, `409` |
-| `PATCH` | `/admin/cases/{caseId}/status` | 종료 외 사건 상태 변경 | `status`, `reason` | `200`, `400`, `404` |
+| `PATCH` | `/admin/cases/{caseId}` | 사건 정보 수정 | 신고자, 실종자·구조화 인상착의·마지막 목격 정보 | `200`, `400`, `404`, `422` |
+| `PUT` | `/admin/cases/{caseId}/photo` | 실종자 사진 등록·교체 | multipart `photo` | `200`, `400`, `404`, `413`, `415`, `422`, `503` |
+| `DELETE` | `/admin/cases/{caseId}/photo` | 실종자 사진 제거 | `caseId` | `204`, `404`, `503` |
+| `PATCH` | `/admin/cases/{caseId}/status` | 종료 외 사건 상태 변경 | `status`, `reason` | `200`, `400`, `404`, `422` |
 | `POST` | `/admin/cases/{caseId}/close` | 사건 종료 | `reason`, `force` | `200`, `404`, `409` |
 | `GET` | `/admin/cases/{caseId}/search-conditions` | 탐색 조건 목록 | `caseId` | `200`, `404` |
 | `POST` | `/admin/cases/{caseId}/search-conditions` | 탐색 조건 생성 | 프롬프트, 시간, 구역, 임계값 | `201`, `400`, `404` |
@@ -78,9 +85,10 @@
 | `PATCH` | `/admin/cameras/{cameraId}` | 카메라 정보·소속 수정 | 미디어 서버, 이름, 좌표, 주소, RTSP URL | `200`, `400`, `404`, `409` |
 | `POST` | `/device/cameras/{cameraCode}/heartbeat` | 카메라 Heartbeat·상태 갱신 | `X-Device-Key`, `occurredAt`, `status`, `detail` | `204`, `400`, `401`, `403`, `404`, `429` |
 | `POST` | `/device/cameras/{cameraCode}/recordings` | 업로드 완료 녹화 메타데이터 등록 | `X-Device-Key`, `Idempotency-Key`, 촬영 시간, Object Key | `201`, `200`, `400`, `401`, `403`, `404`, `409`, `413`, `415`, `422`, `503` |
+| `GET` | `/device/search-targets` | 임베디드·실시간 처리기용 활성 검색 대상 조회 | `X-Device-Key`, `If-None-Match` | `200`, `304`, `401`, `403` |
 | `GET` | `/admin/recordings` | 녹화 목록 | `cameraId`, 촬영 구간, 페이지·정렬 조건 | `200`, `400` |
 | `GET` | `/admin/recordings/{recordingId}` | 녹화 상세와 재생 URL | `recordingId` | `200`, `404`, `503` |
-| `POST` | `/device/candidate-events` | 미디어 서버 후보 이벤트 등록 | `X-Device-Key`, `Idempotency-Key`, 사건, 카메라, 탐지 시각, 유사도, 이미지 | `201`, `200`, `400`, `401`, `403`, `404`, `409`, `413`, `415`, `422`, `429` |
+| `POST` | `/device/candidate-events` | 미디어 서버 후보 이벤트 등록 | `X-Device-Key`, 사건, 카메라, eventId, 탐지 시각, detections 배열 | `201`, `200`, `400`, `401`, `403`, `404`, `409`, `422`, `429` |
 
 ### 2.4 분석 작업·감사 로그
 
@@ -104,7 +112,7 @@
 | `X-XSRF-TOKEN: {csrfToken}` | 조건부 | 로그인과 관리자 상태 변경 API 호출 시 `XSRF-TOKEN` 쿠키와 같은 값을 전송 |
 | `X-Device-Key: msk_{deviceKeyId}.{randomSecret}` | 조건부 | 모든 `/device/**` API 호출 시 필수. `deviceKeyId`는 16자리, `randomSecret`은 64자리 소문자 16진수 |
 | `Content-Type` | 필수 | `application/json` 또는 `multipart/form-data` |
-| `Idempotency-Key` | 조건부 | 녹화 메타데이터와 후보 이벤트 등록 시 필수인 UUID. 각 등록 API에서 인증된 미디어 서버 단위로 해석 |
+| `Idempotency-Key` | 조건부 | 녹화 메타데이터 등록에서 사용하는 중복 요청 키. 후보 이벤트 등록은 payload의 `eventId`로 중복을 제어한다. |
 | `X-Request-Id` | 선택 | 호출 추적용 ID. 없으면 서버에서 생성 |
 
 관리자 세션·CSRF 규칙:
@@ -114,7 +122,7 @@
 - 브라우저는 로그인 전에 `GET /api/v1/auth/csrf`를 호출하고, 응답 쿠키 `XSRF-TOKEN`의 값을 로그인 요청의 `X-XSRF-TOKEN` 헤더에 담는다.
 - 로그인 성공 또는 로그아웃 후에는 `GET /api/v1/auth/csrf`를 다시 호출해 새로운 CSRF 토큰을 사용한다.
 - `GET` 관리자 API는 세션만 필요하고, `POST`·`PATCH`·`DELETE` 관리자 API는 세션과 CSRF 토큰이 모두 필요하다.
-- 인증 API, `/admins/me`, 사건 진행 조회 API의 성공·오류 응답에는 `Cache-Control: no-store`를 적용한다.
+- 인증 API, `/admins/**`, 사건 진행 조회 API의 성공·오류 응답에는 `Cache-Control: no-store`를 적용한다.
 - Device Key 원문을 반환하는 미디어 서버 등록·키 교체 응답에도 `Cache-Control: no-store`를 적용한다.
 
 ### 3.2 미디어 서버 Device Key 인증
@@ -192,8 +200,8 @@
 | `400 Bad Request` | `INVALID_REQUEST`, `VALIDATION_ERROR`, `CURRENT_PASSWORD_MISMATCH`, `INVALID_STATE_TRANSITION` | 형식 오류, 필드 검증 실패, 현재 비밀번호 불일치, 허용되지 않은 상태 전이 |
 | `401 Unauthorized` | `AUTHENTICATION_REQUIRED`, `SESSION_EXPIRED`, `INVALID_CREDENTIALS`, `INVALID_DEVICE_KEY` | 관리자 세션 누락·만료, 로그인 정보 불일치 또는 장치 인증 실패 |
 | `403 Forbidden` | `ACCESS_DENIED` | 역할 또는 장치 권한 부족 |
-| `404 Not Found` | `RESOURCE_NOT_FOUND`, `INQUIRY_NOT_FOUND` | 리소스 없음 또는 사건조회번호·전화번호 불일치 |
-| `409 Conflict` | `DUPLICATE_RESOURCE`, `IDEMPOTENCY_KEY_CONFLICT`, `RESOURCE_STATE_CONFLICT`, `OPTIMISTIC_LOCK_CONFLICT`, `CASE_CLOSE_CONFLICT` | 중복 생성, 멱등 키 충돌, 리소스 상태 충돌, 버전 충돌, 종료 조건 불충족 |
+| `404 Not Found` | `RESOURCE_NOT_FOUND`, `INQUIRY_NOT_FOUND`, `ADMIN_NOT_FOUND` | 리소스 없음 또는 사건조회번호·전화번호 불일치 |
+| `409 Conflict` | `DUPLICATE_RESOURCE`, `ADMIN_LOGIN_ID_CONFLICT`, `SELF_DEACTIVATION_FORBIDDEN`, `LAST_SUPER_ADMIN_REQUIRED`, `IDEMPOTENCY_KEY_CONFLICT`, `RESOURCE_STATE_CONFLICT`, `OPTIMISTIC_LOCK_CONFLICT`, `CASE_CLOSE_CONFLICT` | 중복 생성, 관리자 상태 충돌, 멱등 키 충돌, 리소스 상태 충돌, 버전 충돌, 종료 조건 불충족 |
 | `413 Payload Too Large` | `FILE_TOO_LARGE` | 허용 용량을 초과한 파일 |
 | `415 Unsupported Media Type` | `UNSUPPORTED_MEDIA_TYPE` | 지원하지 않는 요청 Content-Type 또는 이미지·영상 형식 |
 | `422 Unprocessable Entity` | `BUSINESS_RULE_VIOLATION`, `STORAGE_OBJECT_NOT_FOUND`, `STORAGE_OBJECT_INVALID` | 업무 규칙 위반, 녹화 객체 미존재 또는 사용할 수 없는 저장소 객체 |
@@ -218,12 +226,13 @@
 - 사진·후보 이미지·클립은 만료 시간이 있는 `photoUrl`, `imageUrl`, `clipUrl`로 반환한다. 녹화 `videoUrl`은 관리자 상세 응답에만 포함한다.
 - URL 만료 시 리소스를 다시 조회해 새로운 URL을 발급받는다.
 - 지원 이미지 형식은 JPEG·PNG·WebP, 녹화 생성 주체가 업로드하는 영상 형식은 MP4(H.264)를 기본으로 한다. 녹화 등록 API는 `.mp4` 객체 키와 저장소 메타데이터만 검증하며 파일 본문을 내려받거나 H.264 코덱을 검사하지 않는다.
+- 사건 사진은 최대 10 MiB이며 선언된 Content-Type과 실제 JPEG·PNG·WebP 파일 시그니처가 일치해야 한다.
 - 파일 크기 제한은 배포 환경 설정값을 따른다. 녹화는 local/test에서 5 GiB를 사용하고 prod에서는 `RECORDING_MAX_FILE_SIZE_BYTES`를 필수로 지정하며, HEAD/stat에서 확인한 실제 크기가 제한을 초과하면 `413 FILE_TOO_LARGE`를 반환한다.
 
 ### 3.7 주요 검증 규칙
 
 - `caseNumber`는 앞뒤 공백을 제거하고 대문자로 변환한 뒤 검증한다. 형식은 `EFU-`와 Crockford Base32 26자로 구성된 총 30자 문자열이다.
-- `phone`은 하이픈과 공백 등 숫자가 아닌 문자를 제거한 뒤 10~11자리인지 검증한다.
+- `phone`은 ASCII 숫자(`0`~`9`), ASCII 하이픈(`-`), ASCII 공백(`U+0020`)만 허용한다. 하이픈과 공백을 제거한 정규화 결과가 숫자 10~11자리여야 하며, 그 밖의 문자·공백 문자는 제거하지 않고 검증 오류로 거부한다.
 - `cameraCode`는 앞뒤 공백을 제거한 후 검증한다. `loginId`는 앞뒤 공백을 제거하고 소문자로 변환한다.
 - 위도는 `-90`~`90`, 경도는 `-180`~`180` 범위여야 한다.
 - `lastSeenLat`와 `lastSeenLng`는 함께 제공하거나 모두 생략한다.
@@ -255,6 +264,7 @@
 
 | 구분 | 값 |
 | --- | --- |
+| `AdminRole` | `SUPER_ADMIN`, `ADMIN` |
 | `MediaServerStatus` | `ACTIVE`, `INACTIVE`, `REVOKED` |
 | `CameraStatus` | `ONLINE`, `OFFLINE`, `ERROR` |
 | `ReviewStatus` | `PENDING`, `KEPT`, `CONFIRMED`, `REJECTED` |
@@ -312,7 +322,8 @@
   "data": {
     "id": 1,
     "loginId": "control01",
-    "name": "관제 관리자"
+    "name": "관제 관리자",
+    "role": "SUPER_ADMIN"
   }
 }
 ```
@@ -356,7 +367,8 @@
   "data": {
     "id": 1,
     "loginId": "control01",
-    "name": "관제 관리자"
+    "name": "관제 관리자",
+    "role": "SUPER_ADMIN"
   }
 }
 ```
@@ -388,7 +400,8 @@
     "admin": {
       "id": 1,
       "loginId": "control01",
-      "name": "통합 관제 관리자"
+      "name": "통합 관제 관리자",
+      "role": "SUPER_ADMIN"
     },
     "reauthenticationRequired": true
   }
@@ -403,69 +416,97 @@
 - 이름만 변경하면 `reauthenticationRequired=false`이며 현재 세션을 유지한다.
 - 비밀번호를 변경하면 `reauthenticationRequired=true`를 반환한 뒤 해당 관리자의 모든 세션을 종료한다.
 
-### 5.5 실종 신고 접수
+### 5.5 관리자 계정 관리
 
-`POST /api/v1/cases`
+관리자 계정 관리 API는 `SUPER_ADMIN`만 호출할 수 있다. `ADMIN` 세션은 `403 ACCESS_DENIED`를 반환한다.
 
-- 신고 접수는 경찰서에서 진행하는 것으로 가정한다.
-- 인증: 없음
-- Content-Type: `multipart/form-data`
-- `request`: 아래 JSON 구조
-- `photo`: 선택 이미지 파일
+#### 5.5.1 관리자 계정 목록
 
-`request` 파트:
+`GET /api/v1/admins`
 
-```json
-{
-  "reporter": {
-    "name": "홍길동",
-    "phone": "01012345678",
-    "email": "reporter@example.com"
-  },
-  "reportContent": "마지막 연락 이후 귀가하지 않았습니다.",
-  "missingName": "김민수",
-  "gender": "MALE",
-  "ageGroup": "TWENTIES",
-  "appearance": "검은색 셔츠와 청바지, 흰색 운동화",
-  "belongings": "검은색 백팩",
-  "lastSeenTime": "2026-07-20T00:10:00Z",
-  "lastSeenLat": 37.5012345,
-  "lastSeenLng": 127.0398765,
-  "lastSeenAddress": "서울특별시 강남구"
-}
-```
+- 인증: `SUPER_ADMIN` 세션
+- 응답 순서: `createdAt DESC`, `id DESC`
+- 서버 페이지네이션 없이 전체 목록을 반환한다.
 
-필수 필드: `reporter.name`, `reporter.phone`, `reportContent`, `missingName`, `appearance`, `lastSeenTime`
-
-응답 `201 Created`:
+응답 `200 OK`:
 
 ```json
 {
-  "timestamp": "2026-07-20T01:30:00Z",
-  "data": {
-    "id": 101,
-    "caseNumber": "EFU-0123456789ABCDEFGHJKMNPQRS",
-    "status": "RECEIVED",
-    "reportedAt": "2026-07-20T01:30:00Z"
-  }
+  "timestamp": "2026-07-20T01:45:00Z",
+  "data": [
+    {
+      "id": 1,
+      "loginId": "admin",
+      "name": "최고 관리자",
+      "role": "SUPER_ADMIN",
+      "enabled": true,
+      "createdAt": "2026-07-20T01:00:00Z"
+    }
+  ]
 }
 ```
 
-서버 처리:
+#### 5.5.2 일반 관리자 계정 생성
 
-1. `REPORTERS`를 신고 접수 정보로 생성하고 `phoneVerified=false`, `verifiedAt=null`로 저장한다.
-2. 사진을 저장한 후 내부 S3 Key를 포함하여 `CASES`를 생성한다.
-3. 128비트 난수를 Crockford Base32 26자로 인코딩한 사건번호를 중복되지 않게 발급하고 생성 이력을 `AUDIT_LOGS`에 기록한다.
+`POST /api/v1/admins`
 
-> `REPORTERS.phoneVerified`와 `verifiedAt`은 향후 인증 기능 확장을 위해 유지하며 v1 신고 흐름에서는 사용하지 않는다.
+- 인증: `SUPER_ADMIN` 세션
+- CSRF: 필수
+- 생성되는 계정의 역할은 항상 `ADMIN`, 상태는 활성이다.
 
-### 5.6 신고자 사건 진행 조회
+요청:
+
+```json
+{
+  "loginId": "control01",
+  "name": "1관제실 관리자",
+  "password": "initial-password-1234"
+}
+```
+
+응답 `201 Created`는 5.5.1의 계정 항목 형식을 사용한다.
+
+- `loginId`는 앞뒤 공백 제거와 소문자 변환 후 `[a-z0-9._-]{4,50}` 형식이어야 한다.
+- `name`은 앞뒤 공백을 제거한 1~50자 문자열이다.
+- `password`는 12~64자이며 UTF-8 기준 72바이트 이하여야 한다.
+- 중복 로그인 ID는 `409 ADMIN_LOGIN_ID_CONFLICT`를 반환한다.
+- 비밀번호 원문과 해시는 응답 및 감사 로그에 기록하지 않는다.
+
+#### 5.5.3 관리자 계정 상태 변경
+
+`PATCH /api/v1/admins/{adminId}/status`
+
+- 인증: `SUPER_ADMIN` 세션
+- CSRF: 필수
+
+요청:
+
+```json
+{
+  "enabled": false
+}
+```
+
+응답 `200 OK`는 갱신된 5.5.1의 계정 항목 형식을 사용한다. 현재 상태와 같은 요청도 동일한 계정을 반환한다.
+
+- 존재하지 않는 대상은 `404 ADMIN_NOT_FOUND`를 반환한다.
+- 자기 계정 비활성화는 `409 SELF_DEACTIVATION_FORBIDDEN`을 반환한다.
+- 마지막 활성 `SUPER_ADMIN` 비활성화는 `409 LAST_SUPER_ADMIN_REQUIRED`를 반환한다.
+- 비활성화에 성공하면 대상 관리자의 기존 세션을 만료시킨다.
+- 비활성 계정의 로그인은 계정 존재 여부를 노출하지 않도록 `401 INVALID_CREDENTIALS`를 반환한다.
+
+### 5.6 사건 등록 주체
+
+공개 사건 등록 API는 제공하지 않는다. 사건 등록은 6.1의 `POST /api/v1/admin/cases`를 사용하며 ADMIN 세션과 CSRF 토큰이 필요하다. reporter-webapp은 진행 조회만 제공하고 사건 등록 화면 제거는 별도 프런트 작업으로 관리한다.
+
+### 5.7 신고자 사건 진행 조회
 
 `POST /api/v1/cases/status-inquiries`
 
 - 인증: 없음
 - Content-Type: `application/json`
 - 동일 IP 또는 전화번호의 반복 조회는 Rate Limit을 적용한다.
+- `phone`은 3.7의 공통 규칙으로 검증·정규화한 뒤 사건에 저장된 전화번호와 비교한다.
 
 요청:
 
@@ -516,13 +557,53 @@
 
 | 메서드 | 경로 | 설명 | 주요 요청·필터 | 주요 응답 |
 | --- | --- | --- | --- | --- |
+| `POST` | `/admin/cases` | 사건 등록 | 신고자, 실종자, 구조화 인상착의, 마지막 목격 정보 | `201`, `400`, `401`, `403`, `503` |
 | `GET` | `/admin/cases` | 사건 목록 | `status`, `caseNumber`, `missingName`, `reportedFrom`, `reportedTo`, 페이지 조건 | `200`, `400` |
 | `GET` | `/admin/cases/{caseId}` | 사건 상세 | Path: `caseId` | `200`, `404` |
-| `PATCH` | `/admin/cases/{caseId}` | 사건 정보 수정 | 신고 내용, 실종자 정보, 마지막 목격 정보 | `200`, `400`, `404`, `409` |
-| `PATCH` | `/admin/cases/{caseId}/status` | 종료를 제외한 상태 변경 | `status`, `reason` | `200`, `400`, `404` |
+| `PATCH` | `/admin/cases/{caseId}` | 사건 정보 수정 | 신고자, 실종자, 인상착의, 마지막 목격 정보 | `200`, `400`, `404`, `422` |
+| `PUT` | `/admin/cases/{caseId}/photo` | 선택 사진 등록·교체 | multipart `photo` | `200`, `400`, `404`, `413`, `415`, `422`, `503` |
+| `DELETE` | `/admin/cases/{caseId}/photo` | 사진 제거 | Path: `caseId` | `204`, `404` |
+| `PATCH` | `/admin/cases/{caseId}/status` | 종료를 제외한 상태 변경 | `status`, `reason` | `200`, `400`, `404`, `422` |
 | `POST` | `/admin/cases/{caseId}/close` | 사건 종료 | `reason`, `force` | `200`, `404`, `409` |
 
-목록 기본 정렬은 `reportedAt,desc`이다.
+등록 요청 예시:
+
+```json
+{
+  "reporter": {
+    "name": "홍길동",
+    "phone": "010-1234-5678",
+    "email": "reporter@example.com",
+    "relation": "보호자"
+  },
+  "reportContent": "마지막 연락 이후 귀가하지 않았습니다.",
+  "missingName": "김민수",
+  "gender": "MALE",
+  "birthYear": 2001,
+  "appearance": {
+    "hair": "짧은 검은 머리",
+    "face": null,
+    "upperClothing": "검은색 셔츠",
+    "lowerClothing": "청바지",
+    "shoes": "흰색 운동화",
+    "belongings": "검은색 백팩",
+    "bodyType": null,
+    "distinctiveFeatures": null
+  },
+  "lastSeenTime": "2026-07-20T00:10:00+09:00",
+  "lastSeenLat": 37.5012345,
+  "lastSeenLng": 127.0398765,
+  "lastSeenAddress": "서울특별시 강남구"
+}
+```
+
+- `reporter.name`, `reporter.phone`, `reportContent`, `missingName`, `gender`, `appearance`, `lastSeenTime`, `lastSeenAddress`는 필수다.
+- 인상착의 8개 항목 중 하나 이상은 공백이 아닌 값이어야 한다.
+- `birthYear`는 생략할 수 있으며 제공 시 1900년부터 현재 연도까지 허용한다.
+- 사건 생성은 JSON으로 수행하고 사진과 초기 탐색 조건·카메라는 생성된 `caseId`로 별도 호출한다.
+- 성공 시 `Location: /api/v1/admin/cases/{caseId}`와 사건 ID·사건번호·`RECEIVED` 상태·접수 시각을 반환한다.
+
+목록 기본 정렬은 `reportedAt,desc`이며 `reportedAt`, `updatedAt`, `missingName`만 정렬할 수 있다. 수정은 last-write-wins 방식이며 요청에 없는 필드는 유지하고 nullable 필드의 명시적 `null`은 삭제한다. 인상착의 부분 수정은 등록과 동일하게 `appearance` 객체 안에 변경할 항목만 담는다.
 
 사건 상세 응답 예시:
 
@@ -538,15 +619,22 @@
       "name": "홍길동",
       "phone": "01012345678",
       "email": "reporter@example.com",
-      "phoneVerified": false,
-      "verifiedAt": null
+      "relation": "보호자"
     },
     "reportContent": "마지막 연락 이후 귀가하지 않았습니다.",
     "missingName": "김민수",
     "gender": "MALE",
-    "ageGroup": "TWENTIES",
-    "appearance": "검은색 셔츠와 청바지, 흰색 운동화",
-    "belongings": "검은색 백팩",
+    "birthYear": 2001,
+    "appearance": {
+      "hair": "짧은 검은 머리",
+      "face": null,
+      "upperClothing": "검은색 셔츠",
+      "lowerClothing": "청바지",
+      "shoes": "흰색 운동화",
+      "belongings": "검은색 백팩",
+      "bodyType": null,
+      "distinctiveFeatures": null
+    },
     "photoUrl": "https://media.example.com/signed/...",
     "lastSeenTime": "2026-07-20T00:10:00Z",
     "lastSeenLat": 37.5012345,
@@ -554,7 +642,6 @@
     "lastSeenAddress": "서울특별시 강남구",
     "reportedAt": "2026-07-20T01:30:00Z",
     "closedAt": null,
-    "createdAt": "2026-07-20T01:30:00Z",
     "updatedAt": "2026-07-20T01:35:00Z"
   }
 }
@@ -565,6 +652,10 @@
 - `force` 기본값은 `false`이다.
 - 미처리 후보 또는 실행 중인 작업이 있으면 `force=false` 요청은 `409 CASE_CLOSE_CONFLICT`를 반환한다.
 - `force=true`는 관리자 확인 후 미완료 작업을 취소하고 종료하며, 사유와 강제 종료 여부를 감사 로그에 남긴다.
+- `RECEIVED`에서 `SEARCHING`으로 전환하려면 탐색 조건과 활성 사건 카메라가 각각 하나 이상 필요하다.
+- 사건 자체의 `DELETE` API는 제공하지 않는다. 종료 후 보관기한 자동 파기는 후속 구현 범위다.
+- 종료 사건은 정보 수정과 사진 등록·교체를 거부하지만 개인정보 제거를 위해 사진 삭제는 허용한다.
+- 사진은 JPEG·PNG·WebP 한 장, 최대 10 MiB이며 Content-Type과 파일 시그니처가 일치해야 한다.
 
 ### 6.2 탐색 조건
 
@@ -796,7 +887,8 @@ Device Key 교체 응답은 등록 응답과 같은 구조로 현재 미디어 �
 | `GET` | `/admin/cameras` | 카메라 목록 | `status`, `search`, 페이지 조건 | `200`, `400` |
 | `POST` | `/admin/cameras` | 카메라 등록 | 미디어 서버·카메라 식별 정보 | `201`, `400`, `404`, `409` |
 | `GET` | `/admin/cameras/{cameraId}` | 카메라 상세 | Path: `cameraId` | `200`, `404` |
-| `PATCH` | `/admin/cameras/{cameraId}` | 카메라 정보·소속 수정 | 미디어 서버, 이름, 좌표, 주소, RTSP URL | `200`, `400`, `404`, `409` |
+| `PATCH` | `/admin/cameras/{cameraId}/name` | 카메라 이름 수정 | `cameraName` | `200`, `400`, `404` |
+| `PUT` | `/admin/cameras/{cameraId}` | 카메라 정보·소속 전체 수정 | 미디어 서버, 이름, 좌표, 주소, RTSP URL | `200`, `400`, `404` |
 
 카메라 등록 요청:
 
@@ -814,7 +906,7 @@ Device Key 교체 응답은 등록 응답과 같은 구조로 현재 미디어 �
 
 - `mediaServerId`는 카메라의 Heartbeat, 녹화와 후보 이벤트 전송을 담당하는 미디어 서버 ID이며 필수다.
 - 카메라 응답에는 소속 미디어 서버의 `id`, `serverCode`, `name`을 포함한다.
-- `cameraCode`는 외부 식별자이며 전체 카메라에서 고유하다. Device API는 `cameraCode`를, 관리자 API와 DB 관계는 숫자 `cameraId`를 사용한다.
+- `cameraCode`는 영문, 숫자, 마침표(`.`), 밑줄(`_`), 하이픈(`-`)만 사용하는 외부 식별자이며 전체 카메라에서 고유하다. Device API와 MediaMTX 경로는 `cameraCode`를, 관리자 API와 DB 관계는 숫자 `cameraId`를 사용한다.
 - 수정 API에서 `mediaServerId`를 변경하면 기존 서버의 접근 권한은 즉시 사라지고 새 서버에 권한이 부여된다. 소속 변경은 감사 로그에 기록한다.
 - `rtspUrl`은 생성·수정 요청에서만 받고 조회 응답에는 포함하지 않는다.
 - 최초 카메라 상태는 `OFFLINE`이다.
@@ -1037,7 +1129,76 @@ GET /api/v1/admin/recordings?cameraId=1&startFrom=2026-07-20T01:00:00Z&startTo=2
 
 ## 8. AI 후보 이벤트 API
 
-### 8.1 후보 이벤트 등록
+### 8.1 임베디드 검색 대상 조회
+
+`GET /api/v1/device/search-targets`
+
+- 인증: `X-Device-Key: {deviceKey}`
+- 요청 본문과 쿼리 파라미터는 없다.
+- 응답은 인증된 미디어 서버가 소유한 카메라가 등록된 `SEARCHING` 사건 중 활성 검색 조건이 하나 이상 있는 사건만 반환한다.
+- 비활성화·삭제된 검색 조건과 카메라는 반환하지 않는다.
+- 응답은 `Cache-Control: private, no-cache, must-revalidate`를 적용한다. 임베디드는 이 API 응답을 최신 기준 데이터로 사용한다.
+
+```http
+GET /api/v1/device/search-targets
+X-Device-Key: msk_0123456789abcdef.0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+```
+
+정상 응답 `200 OK`:
+
+```json
+{
+  "timestamp": "2026-07-30T04:00:00Z",
+  "data": [
+    {
+      "caseId": 101,
+      "caseNumber": "EFU-20260730-0001",
+      "searchConditions": [
+        {
+          "conditionId": 10,
+          "prompt": "검은색 상의와 청바지를 입은 사람",
+          "exclusionPrompt": "모자를 쓴 사람",
+          "searchStart": "2026-07-30T03:00:00Z",
+          "searchEnd": "2026-07-30T12:00:00Z",
+          "searchArea": "강남역 일대",
+          "similarityThreshold": 0.72
+        }
+      ],
+      "cameras": [
+        {
+          "cameraId": 2,
+          "cameraCode": "CAM-001"
+        }
+      ],
+      "updatedAt": "2026-07-30T04:00:00Z"
+    }
+  ]
+}
+```
+
+변경 없음 응답 `304 Not Modified`:
+
+```http
+HTTP/1.1 304 Not Modified
+ETag: "media-server-7-search-targets-2026-07-30T04:00:00Z"
+Cache-Control: private, no-cache, must-revalidate
+```
+
+- 디바이스는 직전 응답의 `ETag`를 `If-None-Match` 헤더로 전송한다.
+- ETag는 미디어 서버별 검색 대상 변경 버전을 나타낸다.
+- 변경이 없으면 서버는 전체 검색 대상 데이터를 다시 조회·직렬화하지 않고 `304`를 반환한다.
+
+- `updatedAt`은 해당 사건의 검색 조건·검색 카메라 변경 여부를 확인하기 위한 최신 수정 시각이다. 활성 데이터뿐 아니라 비활성화·삭제된 검색 대상의 마지막 수정 시각도 반영될 수 있다.
+- 모든 시간 필드는 JSON에서 UTC `Z`로 반환한다.
+- 실시간 임베디드 응답의 `prompt`, `exclusionPrompt`는 무료 번역 API를 사용하지 않고 고정 정규화한다. 허용 색상은 `black`, `blue`, `brown`, `green`, `gray`, `orange`, `pink`, `purple`, `red`, `white`, `yellow`이며 상의 형태는 `short sleeve` 또는 `long sleeve`만 사용한다. `prompt`는 반드시 `성별 → 상의 색 → 상의 형태 → 하의 색` 순서로 전달한다. 예: `남성, 검은색 반팔 상의와 검은색 청바지` → `a man wearing a black short sleeve top and black pants`. 녹화영상 분석은 기존 번역기를 사용한다.
+- `caseId`, `caseNumber`, 검색 조건과 카메라 외 신고자 개인정보·관리자 메모·Device Key·내부 저장소 정보는 반환하지 않는다.
+- 사건에 활성 검색 조건이 없으면 해당 사건은 응답에서 제외한다.
+- 인증된 미디어 서버가 소유하지 않은 카메라는 응답에 포함하지 않는다.
+- 데이터가 없으면 `200 OK`와 빈 배열을 반환한다.
+
+#### 참고: 후보 이벤트 등록 이전 계약 (폐기)
+
+> 이 절은 과거의 multipart 단일 후보 계약을 보존한 참고 내용이다. 현재 구현 기준은 `8.2 후보 이벤트 등록`이며, 신규 클라이언트는 `eventId`와 `detections` 배열 계약을 사용한다.
 
 `POST /api/v1/device/candidate-events`
 
@@ -1131,6 +1292,120 @@ Jetson은 후보 탐지를 수행하고 해당 카메라를 관리하는 미디�
 
 ---
 
+### 8.2 후보 이벤트 등록
+
+`POST /api/v1/device/candidate-events`
+
+- 인증: `X-Device-Key: {deviceKey}`
+- Content-Type: `application/json`
+- `eventId`가 이벤트 중복 요청 방지 키 역할을 하므로 별도 `Idempotency-Key` 헤더는 사용하지 않는다.
+- 한 프레임에서 여러 사람이 탐지될 수 있으므로 `detections` 배열을 사용한다.
+- 원본 프레임과 crop 이미지는 미디어 서버가 S3 호환 저장소·개발 환경 MinIO에 저장한 뒤 object key만 전달한다.
+- 주요 응답: `201`, `200`(동일 eventId 재전송), `400`, `401`, `403`, `404`, `409`, `422`, `429`
+
+```http
+POST /api/v1/device/candidate-events
+X-Device-Key: msk_0123456789abcdef.0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+Content-Type: application/json
+```
+
+```json
+{
+  "caseId": 101,
+  "cameraCode": "CAM-001",
+  "eventId": "CAM-001-20260731-000001",
+  "detectedAt": "2026-07-31T01:20:10.123Z",
+  "frameObjectKey": "realtime/CAM-001/frame-000001.jpg",
+  "detections": [
+    {
+      "trackId": "track-42",
+      "similarity": 0.8421,
+      "cropObjectKey": "realtime/CAM-001/crop-000001.jpg",
+      "boundingBox": {
+        "x": 120,
+        "y": 80,
+        "width": 210,
+        "height": 430
+      }
+    }
+  ]
+}
+```
+
+필수 필드:
+
+- 이벤트: `caseId`, `cameraCode`, `eventId`, `detectedAt`, `frameObjectKey`, `detections`
+- 탐지: `trackId`, `similarity`, `cropObjectKey`, `boundingBox`
+- `boundingBox` 좌표는 `x`, `y`, `width`, `height`를 사용하며 모두 0 이상이어야 한다.
+- `detectedAt`과 모든 시간 필드는 RFC 3339 형식으로 받고 UTC로 저장한다.
+- `similarity`는 `0.0~1.0` 범위다.
+
+정상 등록 응답 `201 Created`:
+
+```json
+{
+  "timestamp": "2026-07-31T01:20:10.500Z",
+  "data": {
+    "eventId": "CAM-001-20260731-000001",
+    "caseId": 101,
+    "cameraId": 2,
+    "detectionCount": 1,
+    "candidateIds": [9001],
+    "duplicate": false,
+    "createdAt": "2026-07-31T01:20:10.500Z"
+  }
+}
+```
+
+동일 `eventId` 재전송 응답 `200 OK`:
+
+```json
+{
+  "timestamp": "2026-07-31T01:20:11.000Z",
+  "data": {
+    "eventId": "CAM-001-20260731-000001",
+    "caseId": 101,
+    "cameraId": 2,
+    "detectionCount": 1,
+    "candidateIds": [9001],
+    "duplicate": true,
+    "createdAt": "2026-07-31T01:20:10.500Z"
+  }
+}
+```
+
+저장 구조:
+
+- `candidate_events`에는 이벤트 단위의 `eventId`, 사건, 카메라, 탐지 시각, 원본 프레임 키를 저장한다.
+- `candidate_event_detections`에는 이벤트 안의 각 탐지 결과와 bounding box를 저장한다.
+- 동일 `caseId + cameraId + trackId`가 짧은 시간 동안 반복되면 `candidates`의 `firstDetectedAt`, `lastDetectedAt`, `bestSimilarity`, `averageSimilarity`, `detectionCount`를 갱신하여 하나의 후보로 병합한다.
+- 후보 병합은 `version` 기반 낙관적 락으로 동시 수정을 제어한다.
+
+검증 순서:
+
+1. `X-Device-Key`를 인증하고 `MediaServerPrincipal`을 생성한다.
+2. `cameraCode`가 인증된 미디어 서버 소속인지 확인한다.
+3. 사건이 존재하고 `SEARCHING` 상태인지 확인한다.
+4. 카메라가 해당 사건의 활성 검색 대상으로 지정됐는지 확인한다.
+5. `eventId` 중복 여부를 확인하고, 동일 eventId의 다른 내용은 거부한다.
+6. 탐지 배열, trackId, similarity, bounding box, object key를 검증한다.
+7. 이벤트와 탐지 결과를 저장하고 후보를 생성하거나 기존 후보에 병합한다.
+
+오류:
+
+| 조건 | 응답 |
+| --- | --- |
+| `X-Device-Key` 누락 | `401 AUTHENTICATION_REQUIRED` |
+| `X-Device-Key` 오류 또는 비활성·폐기 미디어 서버 | `401 INVALID_DEVICE_KEY` |
+| 다른 미디어 서버 소속 `cameraCode` 사용 | `403 ACCESS_DENIED` |
+| 존재하지 않는 사건·카메라 | `404 RESOURCE_NOT_FOUND` |
+| 종료·비탐색 상태 사건 또는 비활성 검색 카메라 | `422 BUSINESS_RULE_VIOLATION` |
+| 동일 eventId에 다른 payload 사용 | `409 EVENT_ID_CONFLICT` |
+| 필수 필드, RFC 3339, object key, 좌표 또는 유사도 오류 | `400 VALIDATION_ERROR` |
+| 요청 속도 제한 초과 | `429 RATE_LIMIT_EXCEEDED` |
+
+Jetson은 후보 탐지를 수행하고 해당 카메라를 관리하는 미디어 서버에 결과를 전달한다. 중앙 서버 Device API 호출과 Device Key 보관은 미디어 서버가 담당한다.
+
 ## 9. 분석 작업 API
 
 | 메서드 | 경로 | 인증 | 설명 | 주요 응답 |
@@ -1219,8 +1494,8 @@ Jetson은 후보 탐지를 수행하고 해당 카메라를 관리하는 미디�
 | ERD 엔터티 | 관련 API·처리 | 주요 관계 |
 | --- | --- | --- |
 | `ADMINS` | 관리자 로그인, `/admins/me`, 후보 판정, 감사 로그 | `CANDIDATES.reviewed_by`, `AUDIT_LOGS.admin_id` |
-| `REPORTERS` | 신고 접수, 사건조회번호·전화번호 기반 진행 조회 | `REPORTERS 1:N CASES` |
-| `CASES` | 신고 접수, 관리자 사건 관리, 신고자 진행 조회 | 탐색 조건·후보·작업·로그의 기준 사건 |
+| `REPORTERS` | 관리자가 입력한 사건별 연락처 스냅샷, 사건조회번호·전화번호 기반 진행 조회 | v1에서는 사건마다 새로 생성하며 각 `REPORTERS`는 해당 `CASES` 한 건에만 사용 |
+| `CASES` | 관리자 사건 등록·관리, 신고자 진행 조회 | 탐색 조건·후보·작업·로그의 기준 사건 |
 | `SEARCH_CONDITIONS` | `/admin/cases/{caseId}/search-conditions` | `CASES 1:N SEARCH_CONDITIONS` |
 | `MEDIA_SERVERS` | 관리자 미디어 서버 관리, Device Key 인증·교체 | `MEDIA_SERVERS 1:N CAMERAS` |
 | `CAMERAS` | 관리자 카메라 관리, Heartbeat, 후보 이벤트 | 미디어 서버 소속이며 녹화·후보의 촬영 카메라 |
@@ -1268,6 +1543,7 @@ Jetson은 후보 탐지를 수행하고 해당 카메라를 관리하는 미디�
 | 존재하지 않는 사건·카메라·후보 요청 | `404 RESOURCE_NOT_FOUND` |
 | 실행 중인 작업 또는 미처리 후보가 있는 사건 종료 | `409 CASE_CLOSE_CONFLICT` |
 | 종료 사건에 후보·탐색 작업 추가 | `422 BUSINESS_RULE_VIOLATION` |
+| 전화번호에 ASCII 숫자·하이픈·공백 외 문자가 포함되거나 정규화 결과가 10~11자리가 아님 | `400 VALIDATION_ERROR` |
 | 사건조회번호와 전화번호 조합 불일치 | 상세 불일치 원인을 숨기고 `404 INQUIRY_NOT_FOUND` 반환 |
 | 동일 전화번호 또는 IP의 과도한 진행 조회 | `429 RATE_LIMIT_EXCEEDED` |
 

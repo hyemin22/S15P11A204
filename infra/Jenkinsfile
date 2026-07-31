@@ -8,9 +8,15 @@ pipeline {
 
     environment {
         DEPLOY_COMPOSE = 'infra/compose.deploy.yml'
-        DEPLOY_ENV_FILE = 'infra/.env.deploy'
-	TESTCONTAINERS_RYUK_DISABLED = 'true'
-	TESTCONTAINERS_HOST_OVERRIDE = '127.0.0.1'
+        DEPLOY_ENV_FILE = '/run/secrets/eyesonu-deploy.env'
+        DEPLOY_SSH_HOST = '127.0.0.1'
+        DEPLOY_SSH_USER = 'ubuntu'
+        DEPLOY_HOST_ROOT = '/home/ubuntu/jenkins-data/workspace/ssafy-a204-infra'
+        DEPLOY_HOST_ENV_FILE = '/home/ubuntu/S15P11A204/infra/.env.deploy'
+        // Let Testcontainers' cleanup sidecar remove orphaned test containers
+        // when a build is interrupted or the test JVM exits unexpectedly.
+        TESTCONTAINERS_RYUK_DISABLED = 'false'
+        TESTCONTAINERS_HOST_OVERRIDE = '127.0.0.1'
     }
 
     stages {
@@ -30,6 +36,7 @@ pipeline {
                     env.TARGET_BRANCH = targetBranch
                     env.DEPLOY_PROFILE = targetBranch in ['dev', 'master'] ? targetBranch : ''
                     env.CAN_DEPLOY = env.DEPLOY_PROFILE && !mergeRequest ? 'true' : 'false'
+
                     echo "Target branch: ${targetBranch}, merge request: ${mergeRequest ? 'yes' : 'no'}, deploy: ${env.CAN_DEPLOY}"
                 }
             }
@@ -75,14 +82,26 @@ pipeline {
                 expression { env.CAN_DEPLOY == 'true' }
             }
             steps {
-                sh '''
-                    test -f "$DEPLOY_ENV_FILE"
-                    docker compose --env-file "$DEPLOY_ENV_FILE" -f "$DEPLOY_COMPOSE" config >/dev/null
-                    sh infra/scripts/cleanup-legacy-containers.sh
-                    docker compose --env-file "$DEPLOY_ENV_FILE" -f "$DEPLOY_COMPOSE" \\
-                      --profile "$DEPLOY_PROFILE" up -d --build --wait --wait-timeout 180
-                    docker compose --env-file "$DEPLOY_ENV_FILE" -f "$DEPLOY_COMPOSE" ps
-                '''
+                sshagent(credentials: ['eyesonu-ec2-deploy-key']) {
+                    sh '''
+                        test -s "$HOME/.ssh/known_hosts" || {
+                            echo "ERROR: Jenkins known_hosts is missing or empty: $HOME/.ssh/known_hosts" >&2
+                            exit 1
+                        }
+
+                        ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/known_hosts" \
+                          "$DEPLOY_SSH_USER@$DEPLOY_SSH_HOST" \
+                          "test -f '$DEPLOY_HOST_ROOT/infra/scripts/deploy-on-host.sh' || { \
+                               echo 'ERROR: deploy script is missing on the deployment host: $DEPLOY_HOST_ROOT/infra/scripts/deploy-on-host.sh' >&2; \
+                               exit 1; \
+                           }; \
+                           echo 'Deployment host checkout:'; \
+                           git -C '$DEPLOY_HOST_ROOT' rev-parse --short HEAD 2>/dev/null || echo unknown; \
+                           DEPLOY_ROOT='$DEPLOY_HOST_ROOT' \
+                           DEPLOY_ENV_FILE='$DEPLOY_HOST_ENV_FILE' \
+                           bash '$DEPLOY_HOST_ROOT/infra/scripts/deploy-on-host.sh' '$DEPLOY_PROFILE'"
+                    '''
+                }
             }
         }
     }
@@ -90,18 +109,38 @@ pipeline {
     post {
         success {
             script {
-                mattermostSend(
-                    color: '#00d1b2',
-                    message: "[EyesForU CI] ${env.TARGET_BRANCH ?: 'unknown'} pipeline completed\nBuild #${env.BUILD_NUMBER}\n${env.BUILD_URL}"
-                )
+                def triggerType = env.gitlabActionType ?: (env.gitlabMergeRequestIid ? 'MERGE_REQUEST' : 'PUSH')
+                def targetBranch = env.TARGET_BRANCH ?: 'unknown'
+                def actor = env.gitlabUserEmail ?: env.gitlabUserName ?: 'Jenkins'
+                def result = env.CAN_DEPLOY == 'true' ? '빌드·테스트·배포' : '빌드·테스트'
+
+                mattermostSend color: '#00d1b2', message: """### ✅ Eyes On U CI/CD 성공
+> **빌드 번호:** [#${env.BUILD_NUMBER}](${env.BUILD_URL})
+> **트리거:** `${triggerType}`
+> **대상 브랜치:** `${targetBranch}`
+> **실행자:** `${actor}`
+> **수행 결과:** ${result} 완료
+
+파이프라인이 정상적으로 완료되었습니다.
+
+🔎 [Jenkins에서 상세 로그 확인하기](${env.BUILD_URL})"""
             }
         }
         failure {
             script {
-                mattermostSend(
-                    color: '#ff3860',
-                    message: "[EyesForU CI] ${env.TARGET_BRANCH ?: 'unknown'} pipeline failed\nBuild #${env.BUILD_NUMBER}\n${env.BUILD_URL}"
-                )
+                def triggerType = env.gitlabActionType ?: (env.gitlabMergeRequestIid ? 'MERGE_REQUEST' : 'PUSH')
+                def targetBranch = env.TARGET_BRANCH ?: 'unknown'
+                def actor = env.gitlabUserEmail ?: env.gitlabUserName ?: 'Jenkins'
+
+                mattermostSend color: '#ff3860', message: """### ❌ Eyes On U CI/CD 실패
+> **빌드 번호:** [#${env.BUILD_NUMBER}](${env.BUILD_URL})
+> **트리거:** `${triggerType}`
+> **대상 브랜치:** `${targetBranch}`
+> **실행자:** `${actor}`
+
+파이프라인 실행 중 오류가 발생했습니다. Jenkins 로그를 확인해 주세요.
+
+🔎 [Jenkins에서 오류 로그 확인하기](${env.BUILD_URL})"""
             }
         }
     }
