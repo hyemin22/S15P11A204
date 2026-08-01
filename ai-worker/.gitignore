@@ -3,6 +3,9 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 .basedpyright/
+.codex-fable5/
+.omo/
+.omx/
 *.pyc
 *.mov
 artifacts/

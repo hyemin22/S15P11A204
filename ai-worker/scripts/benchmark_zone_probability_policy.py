@@ -17,7 +17,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Literal, TypeAlias, assert_never
+from typing import Literal, TypeAlias, assert_never, cast
 
 from qwen_backend.zone_probability import (
     CAMERA_OBSERVATION_RELIABILITY,
@@ -554,6 +554,78 @@ def _observation_status(
         if uniform_draw < detection_probability
         else CameraObservationStatus.NO_MATCH
     )
+
+
+def make_prior(
+    rng: random.Random,
+    scenario: str,
+    target: TargetState,
+) -> tuple[tuple[ZoneBeliefInput, ...], float, float]:
+    return _prior(rng, scenario, target)
+
+
+def make_cameras(rng: random.Random, point: OperatingPoint) -> tuple[ReplayCamera, ...]:
+    return _cameras(rng, point)
+
+
+def make_candidate_evidence(
+    rng: random.Random,
+    episode_id: str,
+    target: TargetState,
+    point: OperatingPoint,
+    model_sha256: str,
+) -> tuple[CandidateProbabilityEvidence, ...]:
+    return _candidate_evidence(rng, episode_id, target, point, model_sha256)
+
+
+def make_request(
+    *,
+    episode_id: str,
+    cameras: tuple[ReplayCamera, ...],
+    evidence: tuple[CandidateProbabilityEvidence, ...],
+    prior: tuple[tuple[ZoneBeliefInput, ...], float, float],
+    scanned: frozenset[str] = frozenset(),
+    observed_camera_id: str | None = None,
+    observed_status: CameraObservationStatus = CameraObservationStatus.NOT_SCANNED,
+    previous_deduplication_state: EvidenceDeduplicationState | None = None,
+) -> ZoneProbabilityRequest:
+    return _request(
+        episode_id=episode_id,
+        cameras=cameras,
+        evidence=evidence,
+        prior=prior,
+        scanned=scanned,
+        observed_camera_id=observed_camera_id,
+        observed_status=observed_status,
+        previous_deduplication_state=previous_deduplication_state,
+    )
+
+
+def response_prior(
+    response: ZoneProbabilityResponse,
+) -> tuple[tuple[ZoneBeliefInput, ...], float, float]:
+    return _response_prior(response)
+
+
+def choose_camera(
+    policy: Literal[
+        "static_representative",
+        "deployed_runtime",
+        "expected_bayes_accuracy",
+    ],
+    response: ZoneProbabilityResponse,
+    cameras: tuple[ReplayCamera, ...],
+    scanned: frozenset[str],
+) -> ReplayCamera | None:
+    return _choose_camera(cast(PolicyName, policy), response, cameras, scanned)
+
+
+def observation_status(
+    target: TargetState,
+    camera: ReplayCamera,
+    uniform_draw: float,
+) -> CameraObservationStatus:
+    return _observation_status(target, camera, uniform_draw)
 
 
 def _run_episode(

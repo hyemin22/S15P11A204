@@ -80,3 +80,8 @@ logs/
 Thumbs.db
 Desktop.ini
 
+# Local Codex/OMX audit artifacts
+/.codex-fable5/
+/.omo/
+/.omx/
+

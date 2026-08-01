@@ -96,6 +96,7 @@ API와 저장소 연동 계약은 다음 문서에 정리되어 있습니다.
 - [구역별 과거 영상 탐색과 젯슨 전환 정책](docs/ZONE_CAMERA_SEARCH_ROUTING.md)
 - [구역별 실종자 확률과 다음 카메라 선택 설계](docs/ZONE_MISSING_PERSON_PROBABILITY.md)
 - [구역 확률·카메라 선택 정책 실험 결과](docs/ZONE_POLICY_EXPERIMENT_20260801.md)
+- [4구역 모델 비교와 합성 proxy 승격 경계](docs/ZONE_REGION_MODEL_EXPERIMENT_20260802.md)
 - [외부 연결 없는 구역 확률 검증 대시보드](dashboard/README.md)
 - [모델 선택과 증류 결정](docs/MODEL_SELECTION_AND_DISTILLATION_DECISION.md)
 - [SOLIDER 서버 속성 통합](docs/SOLIDER_SERVER_ATTRIBUTE_INTEGRATION.md)
@@ -142,6 +143,12 @@ uv run --extra realtime eyesonu-realtime --camera-index 99 --headless --max-fram
   않습니다.
 - `artifacts/`, 실험 데이터와 체크포인트는 재현 문서만 남기고 파일 자체는 외부
   저장소에서 관리합니다.
+- `experiments/results/evidence/zone_region_*_20260802*.gz`는 4구역 합성 proxy 실행의
+  selection/sealed 분리와 모델 SHA를 독립 검증하기 위한 압축 증거 사본입니다. 원본
+  바이트 SHA와 원격 GPU 경로를 문서에 고정하며, 운영 가중치나 CCTV 데이터로 취급하지
+  않습니다.
+- `experiments/results/evidence/zone_region_evidence_bundle_20260802.json`은 각 압축 파일의
+  저장 SHA와 압축 해제 원본 SHA, 저장소 상대 경로, GPU 원격 경로를 연결합니다.
 - 후보점수 임계값은 로컬 데모용입니다. 실제 서비스의 자동 판정 임계값은
   identity/track-heldout 데이터와 독립 검수 결과로 별도 보정해야 합니다.
 
