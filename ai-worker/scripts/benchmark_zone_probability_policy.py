@@ -17,7 +17,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Literal, TypeAlias, assert_never, cast
+from typing import Literal, TypeAlias, assert_never
 
 from qwen_backend.zone_probability import (
     CAMERA_OBSERVATION_RELIABILITY,
@@ -708,7 +708,10 @@ def _public_reid_evidence(path: Path) -> dict[str, str | int | float | bool]:
     if not isinstance(source_value, dict):
         raise ReplayConfigurationError("public ReID evidence schema is invalid")
     payload = source_value
-    test = cast(dict[str, JsonValue], payload["testMetrics"])
+    test_value = payload.get("testMetrics")
+    if not isinstance(test_value, dict):
+        raise ReplayConfigurationError("public ReID evidence schema is invalid")
+    test = test_value
     sealed_count = payload.get("sealedTestEvaluationCount")
     known_queries = test.get("known_queries")
     distractor_queries = test.get("distractor_queries")

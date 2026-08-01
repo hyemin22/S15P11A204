@@ -262,3 +262,23 @@ def test_public_reid_evidence_hashes_and_parses_one_snapshot(
     with pytest.raises(benchmark.ReplayConfigurationError, match="digest is not trusted"):
         benchmark._public_reid_evidence(evidence_path)
     assert reads == 1
+
+
+@pytest.mark.parametrize("test_metrics", [None, [], "invalid"])
+def test_public_reid_evidence_rejects_malformed_test_metrics(
+    tmp_path: Path,
+    test_metrics: object,
+) -> None:
+    repository = Path(__file__).resolve().parents[1]
+    source = json.loads(
+        (
+            repository
+            / "experiments/results/evidence/prid2011_solider_open_set_v3_revalidated_summary.json"
+        ).read_bytes()
+    )
+    source["testMetrics"] = test_metrics
+    malformed = tmp_path / "malformed-public-reid.json"
+    malformed.write_text(json.dumps(source), encoding="utf-8")
+
+    with pytest.raises(benchmark.ReplayConfigurationError, match="schema is invalid"):
+        benchmark._public_reid_evidence(malformed)

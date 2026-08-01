@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import subprocess
 import sys
 import zlib
@@ -24,6 +25,7 @@ RECEIPT_SOURCE = "experiments/results/evidence/zone_policy_replay_run_receipts_2
 TestJsonValue: TypeAlias = (
     bool | int | float | str | None | list["TestJsonValue"] | dict[str, "TestJsonValue"]
 )
+SHA256_PATTERN = re.compile(r"[0-9a-f]{64}")
 
 
 def _run_validator(
@@ -238,17 +240,19 @@ def test_trusted_evidence_is_hashed_and_parsed_from_one_file_snapshot(
     assert set(watched.values()) == {1}
 
 
-def test_run_receipt_matches_the_tracked_replay_artifacts() -> None:
-    repository = Path(__file__).resolve().parents[1]
-    replay_path = repository / RESULT_SOURCE
-    replay = json.loads(replay_path.read_text(encoding="utf-8"))
-    receipt_value = parse_json_text((repository / RECEIPT_SOURCE).read_text(encoding="utf-8"))
+def _assert_run_receipt_contract(
+    receipt_value: JsonValue,
+) -> tuple[dict[str, JsonValue], list[dict[str, JsonValue]], dict[str, JsonValue]]:
     assert isinstance(receipt_value, dict)
     receipt = receipt_value
-    canonical = json.dumps(replay, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
-
     assert set(receipt) == {"schemaVersion", "environment", "runs", "attestationBoundary"}
     assert receipt["schemaVersion"] == "eyesonu-zone-policy-run-receipts-v2"
+    environment = receipt["environment"]
+    assert isinstance(environment, dict)
+    assert environment == {
+        "python": "3.14.6",
+        "execution": "cpu-deterministic-policy-replay",
+    }
     runs_value = receipt["runs"]
     assert isinstance(runs_value, list)
     assert len(runs_value) == 3
@@ -263,10 +267,28 @@ def test_run_receipt_matches_the_tracked_replay_artifacts() -> None:
     }
     assert all(set(run) == base_run_fields for run in runs[:2])
     assert set(runs[-1]) == base_run_fields | {"command", "artifacts"}
-    assert [run["exactCommandRecorded"] for run in runs] == [False, False, True]
-    assert len({cast(str, run["captureId"]) for run in runs}) == len(runs)
-    assert len({cast(str, run["stdoutSha256"]) for run in runs}) == 1
-    assert all(cast(int, run["durationMilliseconds"]) > 0 for run in runs)
+
+    capture_ids: list[str] = []
+    stdout_digests: list[str] = []
+    exact_command_flags: list[bool] = []
+    for run in runs:
+        capture_id = run["captureId"]
+        command_digest = run["commandSha256"]
+        exact_command_recorded = run["exactCommandRecorded"]
+        duration = run["durationMilliseconds"]
+        stdout_digest = run["stdoutSha256"]
+        assert isinstance(capture_id, str) and capture_id
+        assert isinstance(command_digest, str) and SHA256_PATTERN.fullmatch(command_digest)
+        assert isinstance(exact_command_recorded, bool)
+        assert type(duration) is int and duration > 0
+        assert isinstance(stdout_digest, str) and SHA256_PATTERN.fullmatch(stdout_digest)
+        capture_ids.append(capture_id)
+        stdout_digests.append(stdout_digest)
+        exact_command_flags.append(exact_command_recorded)
+
+    assert exact_command_flags == [False, False, True]
+    assert len(set(capture_ids)) == len(runs)
+    assert len(set(stdout_digests)) == 1
 
     final_run = runs[-1]
     command = final_run["command"]
@@ -280,9 +302,64 @@ def test_run_receipt_matches_the_tracked_replay_artifacts() -> None:
         "replayRawSha256",
         "replayCanonicalSha256",
     }
+    assert all(
+        isinstance(digest, str) and SHA256_PATTERN.fullmatch(digest)
+        for digest in artifacts.values()
+    )
+    attestation_boundary = receipt["attestationBoundary"]
+    assert attestation_boundary == (
+        "Repository-tracked local run receipt; not an independent protected-CI attestation."
+    )
+    return receipt, runs, artifacts
+
+
+def test_run_receipt_matches_the_tracked_replay_artifacts() -> None:
+    repository = Path(__file__).resolve().parents[1]
+    replay_path = repository / RESULT_SOURCE
+    replay = json.loads(replay_path.read_text(encoding="utf-8"))
+    receipt_value = parse_json_text((repository / RECEIPT_SOURCE).read_text(encoding="utf-8"))
+    _, _, artifacts = _assert_run_receipt_contract(receipt_value)
+    canonical = json.dumps(replay, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+
     assert artifacts["pairedEvidenceSha256"] == replay["pairedOutcomeEvidence"]["sha256"]
     assert artifacts["replayRawSha256"] == hashlib.sha256(replay_path.read_bytes()).hexdigest()
     assert artifacts["replayCanonicalSha256"] == hashlib.sha256(canonical.encode()).hexdigest()
-    attestation_boundary = receipt["attestationBoundary"]
-    assert isinstance(attestation_boundary, str)
-    assert "not an independent protected-CI attestation" in attestation_boundary
+
+
+@pytest.mark.parametrize(
+    ("original", "replacement"),
+    [
+        ('"python": "3.14.6"', '"python": "3.14.6", "extra": true'),
+        ('"captureId": "20260801-172508728-4fcb0941"', '"captureId": 1'),
+        ('"durationMilliseconds": 436862', '"durationMilliseconds": 436862.0'),
+        ('"durationMilliseconds": 436862', '"durationMilliseconds": true'),
+        ('"exactCommandRecorded": false', '"exactCommandRecorded": 0'),
+        (
+            '"stdoutSha256": "3323a42ea4de3cd936c5d42b1c64fa958f63e3c6570aae6f4da2403ae5524c92"',
+            '"stdoutSha256": 1',
+        ),
+    ],
+)
+def test_run_receipt_contract_rejects_scalar_type_mutations(
+    original: str,
+    replacement: str,
+) -> None:
+    repository = Path(__file__).resolve().parents[1]
+    receipt_text = (repository / RECEIPT_SOURCE).read_text(encoding="utf-8")
+    mutated = parse_json_text(receipt_text.replace(original, replacement, 1))
+
+    with pytest.raises(AssertionError):
+        _assert_run_receipt_contract(mutated)
+
+
+def test_run_receipt_contract_rejects_duplicate_json_keys() -> None:
+    repository = Path(__file__).resolve().parents[1]
+    receipt_text = (repository / RECEIPT_SOURCE).read_text(encoding="utf-8")
+    duplicated = receipt_text.replace(
+        '"schemaVersion": "eyesonu-zone-policy-run-receipts-v2"',
+        '"schemaVersion": "invalid", "schemaVersion": "eyesonu-zone-policy-run-receipts-v2"',
+        1,
+    )
+
+    with pytest.raises(MissionValidationInputError, match="duplicate JSON object key"):
+        parse_json_text(duplicated)
