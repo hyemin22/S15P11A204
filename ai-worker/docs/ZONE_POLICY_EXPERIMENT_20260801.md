@@ -133,10 +133,15 @@ selection 6,000회와 sealed 6,000회를 실행했다. 총 12개 정책은 같�
 | 순수 EIG | 61.333% | 78.933% | 0.983% | 4.2052 |
 | 고정 대표 카메라 | 59.717% | 77.850% | **0.867%** | 4.3075 |
 
-selection 승자는 Hybrid EIG 25%였지만, sealed에서 기존 정책 대비 해결률 차이는
-`+0.0167%p`이고 paired 95% 신뢰구간은 `-0.0698%p ~ +0.1031%p`였다. Top-1 차이
-`+0.1167%p`의 95% 구간도 `-0.0925%p ~ +0.3258%p`로 0을 포함했고, 잘못된 구역
-집중은 `+0.0333%p`였다. 세 승격 조건을 동시에 통과한 후보가 없으므로
+selection 승자는 Hybrid EIG 25%였지만, selection 자체의 기존 정책 대비 해결률 차이는
+`+0.0167%p`이고 paired 95% 신뢰구간은 `-0.0698%p ~ +0.1031%p`였다. selection
+Top-1 차이도 `-0.1500%p`, 95% 신뢰구간 `-0.3432%p ~ +0.0432%p`로 승격 조건을
+통과하지 못했다.
+
+독립 sealed에서도 해결률 차이는 `+0.0167%p`, paired 95% 신뢰구간은
+`-0.0698%p ~ +0.1031%p`였다. Top-1 차이 `+0.1167%p`의 95% 구간도
+`-0.0925%p ~ +0.3258%p`로 0을 포함했고, 잘못된 구역 집중은 `+0.0333%p`였다.
+승격은 selection과 sealed의 세 조건을 모두 통과해야 하며, 이를 만족한 후보가 없으므로
 `selectedRuntimePolicy`는 기존
 `lr_hmm_posterior_weighted_coverage_eig_tiebreak`를 유지한다.
 또한 validator는 통계 게이트를 통과하더라도 실제 런타임 구현 목록에 없는 정책이면
@@ -147,11 +152,12 @@ selection 승자는 Hybrid EIG 25%였지만, sealed에서 기존 정책 대비 �
 [`zone_policy_risk_replay_pilot_20260801.json`](../experiments/results/zone_policy_risk_replay_pilot_20260801.json),
 [`zone_policy_bayes_replay_pilot_20260801.json`](../experiments/results/zone_policy_bayes_replay_pilot_20260801.json),
 [`zone_policy_risk_replay_large_20260801.json`](../experiments/results/zone_policy_risk_replay_large_20260801.json)에
-기록했다. 최종 artifact SHA-256은
-`df6fd2a12b9096c235561693d3a50289c9f622d774fffa6180c1b9e7ba3d6d6a`다. 승격·안전
+기록했다. selection paired 비교와 양쪽 신뢰구간 게이트를 포함한 최종 artifact SHA-256은
+`eca94909539b93ecfe2b57eda9f5dd1eea206c4da0c919c827d3836e22e0c9f8`다. 승격·안전
 게이트 결과는
 [`zone_policy_risk_mission_validation_20260801.json`](../experiments/results/zone_policy_risk_mission_validation_20260801.json)에
-고정했다.
+고정했으며 SHA-256은
+`60a7be4b26cb2e001818fe1bbc0f20d11260a3afae325e4d7842883670194ce6`다.
 
 ## 수치의 증거 경계
 

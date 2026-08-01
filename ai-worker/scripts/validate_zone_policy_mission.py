@@ -21,6 +21,16 @@ RUNTIME_POLICY_IDS = {
 IMPLEMENTED_RUNTIME_POLICIES = frozenset({"deployed_runtime"})
 
 
+def _passes_paired_promotion_gate(
+    comparison: dict[str, dict[str, bool | float]],
+) -> bool:
+    return bool(
+        comparison["resolvedWithinBudgetRate"]["delta95Lower"] > 0
+        and comparison["falseZoneActivationRate"]["delta95Upper"] <= 0
+        and comparison["finalTop1Accuracy"]["delta95Lower"] >= 0
+    )
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Validate the zone-policy autoresearch mission")
     parser.add_argument("--result", type=Path, required=True)
@@ -33,15 +43,21 @@ def main() -> None:
     static_baseline = sealed_aggregate["static_representative"]
     deployed = sealed_aggregate["deployed_runtime"]
     selected_name = result["selectedPolicy"]
-    selected_comparison = replay["sealedTestCohort"][
+    selection_comparison = replay["selectionCohort"][
         "pairedComparisonsAgainstDeployed"
     ].get(selected_name)
-    paired_improvement = bool(
-        selected_comparison
-        and selected_comparison["resolvedWithinBudgetRate"]["delta95Lower"] > 0
-        and selected_comparison["falseZoneActivationRate"]["delta95Upper"] <= 0
-        and selected_comparison["finalTop1Accuracy"]["delta95Lower"] >= 0
+    sealed_comparison = replay["sealedTestCohort"][
+        "pairedComparisonsAgainstDeployed"
+    ].get(selected_name)
+    selection_interval_passed = bool(
+        selection_comparison
+        and _passes_paired_promotion_gate(selection_comparison)
     )
+    sealed_interval_passed = bool(
+        sealed_comparison
+        and _passes_paired_promotion_gate(sealed_comparison)
+    )
+    paired_improvement = selection_interval_passed and sealed_interval_passed
     promotion = result["promotionDecision"]
     promoted_policy_implemented = selected_name in IMPLEMENTED_RUNTIME_POLICIES
     expected_runtime_policy = RUNTIME_POLICY_IDS[
@@ -83,7 +99,13 @@ def main() -> None:
             deployed["meanScansToResolution"]
             < static_baseline["meanScansToResolution"]
         ),
-        "promotion_decision_matches_paired_interval": (
+        "selection_paired_interval_decision_matches": (
+            promotion["selectionPairedIntervalPassed"] is selection_interval_passed
+        ),
+        "sealed_paired_interval_decision_matches": (
+            promotion["sealedTestPairedIntervalPassed"] is sealed_interval_passed
+        ),
+        "promotion_decision_matches_paired_intervals": (
             promotion["proxyMaterialImprovementOverDeployedConfirmed"]
             is paired_improvement
         ),

@@ -158,3 +158,23 @@ def test_paired_comparison_reports_zero_difference() -> None:
         "delta95Upper": 0.0,
         "includesZero": True,
     }
+
+
+def test_paired_promotion_gate_requires_all_confidence_interval_bounds() -> None:
+    comparison = {
+        "resolvedWithinBudgetRate": {
+            "delta95Lower": 0.001,
+        },
+        "falseZoneActivationRate": {
+            "delta95Upper": 0.0,
+        },
+        "finalTop1Accuracy": {
+            "delta95Lower": 0.0,
+        },
+    }
+
+    assert benchmark._passes_paired_promotion_gate(comparison) is True
+
+    comparison["resolvedWithinBudgetRate"]["delta95Lower"] = 0.0
+
+    assert benchmark._passes_paired_promotion_gate(comparison) is False

@@ -5,7 +5,9 @@
     "cameraUtilityCausalImprovementConfirmed": false,
     "projectCctvGeneralization85Confirmed": false,
     "proxyMaterialImprovementOverDeployedConfirmed": false,
-    "reason": "The public ReID artifact is a proxy and the four-zone topology replay is simulated; synchronized project-camera counterfactual observations are absent."
+    "reason": "The public ReID artifact is a proxy and the four-zone topology replay is simulated; synchronized project-camera counterfactual observations are absent.",
+    "sealedTestPairedIntervalPassed": false,
+    "selectionPairedIntervalPassed": false
   },
   "publicReidEvidence": {
     "artifact": "experiments/results/evidence/prid2011_solider_open_set_v3_revalidated_summary.json",
@@ -33,7 +35,7 @@
     "staleProbabilityRevisionRejected": true,
     "trustedRegistryAllowlistRequired": true
   },
-  "schemaVersion": "eyesonu-zone-policy-replay-v1",
+  "schemaVersion": "eyesonu-zone-policy-replay-v2",
   "seed": 20260806,
   "selectedPolicy": "hybrid_eig_0_25",
   "selectedRuntimePolicy": "lr_hmm_posterior_weighted_coverage_eig_tiebreak",
@@ -1713,6 +1715,294 @@
           "meanScansToResolution": 4.229167,
           "p95ScansToResolution": 9.0,
           "resolvedWithinBudgetRate": 0.607
+        }
+      },
+      "pairedComparisonsAgainstDeployed": {
+        "expected_bayes_accuracy": {
+          "falseZoneActivationRate": {
+            "delta": 0.0,
+            "delta95Lower": -0.000653,
+            "delta95Upper": 0.000653,
+            "includesZero": true
+          },
+          "finalTop1Accuracy": {
+            "delta": 0.0,
+            "delta95Lower": -0.004001,
+            "delta95Upper": 0.004001,
+            "includesZero": true
+          },
+          "meanScansToResolution": {
+            "delta": 0.067833,
+            "delta95Lower": 0.050224,
+            "delta95Upper": 0.085443,
+            "includesZero": false
+          },
+          "resolvedWithinBudgetRate": {
+            "delta": -0.013667,
+            "delta95Lower": -0.017012,
+            "delta95Upper": -0.010321,
+            "includesZero": false
+          }
+        },
+        "expected_detection": {
+          "falseZoneActivationRate": {
+            "delta": 0.000167,
+            "delta95Lower": -0.000399,
+            "delta95Upper": 0.000733,
+            "includesZero": true
+          },
+          "finalTop1Accuracy": {
+            "delta": 0.001333,
+            "delta95Lower": -0.002062,
+            "delta95Upper": 0.004728,
+            "includesZero": true
+          },
+          "meanScansToResolution": {
+            "delta": -0.006667,
+            "delta95Lower": -0.016735,
+            "delta95Upper": 0.003401,
+            "includesZero": true
+          },
+          "resolvedWithinBudgetRate": {
+            "delta": -0.000167,
+            "delta95Lower": -0.001926,
+            "delta95Upper": 0.001593,
+            "includesZero": true
+          }
+        },
+        "expected_resolution_0_55": {
+          "falseZoneActivationRate": {
+            "delta": -0.0005,
+            "delta95Lower": -0.00148,
+            "delta95Upper": 0.00048,
+            "includesZero": true
+          },
+          "finalTop1Accuracy": {
+            "delta": -0.000333,
+            "delta95Lower": -0.004414,
+            "delta95Upper": 0.003747,
+            "includesZero": true
+          },
+          "meanScansToResolution": {
+            "delta": 0.000167,
+            "delta95Lower": -0.016119,
+            "delta95Upper": 0.016452,
+            "includesZero": true
+          },
+          "resolvedWithinBudgetRate": {
+            "delta": -0.0045,
+            "delta95Lower": -0.007474,
+            "delta95Upper": -0.001526,
+            "includesZero": false
+          }
+        },
+        "hybrid_eig_0_25": {
+          "falseZoneActivationRate": {
+            "delta": 0.0,
+            "delta95Lower": 0.0,
+            "delta95Upper": 0.0,
+            "includesZero": true
+          },
+          "finalTop1Accuracy": {
+            "delta": -0.0015,
+            "delta95Lower": -0.003432,
+            "delta95Upper": 0.000432,
+            "includesZero": true
+          },
+          "meanScansToResolution": {
+            "delta": -0.0025,
+            "delta95Lower": -0.007131,
+            "delta95Upper": 0.002131,
+            "includesZero": true
+          },
+          "resolvedWithinBudgetRate": {
+            "delta": 0.000167,
+            "delta95Lower": -0.000698,
+            "delta95Upper": 0.001031,
+            "includesZero": true
+          }
+        },
+        "hybrid_eig_0_50": {
+          "falseZoneActivationRate": {
+            "delta": 0.000167,
+            "delta95Lower": -0.00016,
+            "delta95Upper": 0.000493,
+            "includesZero": true
+          },
+          "finalTop1Accuracy": {
+            "delta": -0.0005,
+            "delta95Lower": -0.003404,
+            "delta95Upper": 0.002404,
+            "includesZero": true
+          },
+          "meanScansToResolution": {
+            "delta": -0.0055,
+            "delta95Lower": -0.013601,
+            "delta95Upper": 0.002601,
+            "includesZero": true
+          },
+          "resolvedWithinBudgetRate": {
+            "delta": -0.000333,
+            "delta95Lower": -0.001794,
+            "delta95Upper": 0.001128,
+            "includesZero": true
+          }
+        },
+        "hybrid_eig_0_75": {
+          "falseZoneActivationRate": {
+            "delta": 0.0,
+            "delta95Lower": -0.000462,
+            "delta95Upper": 0.000462,
+            "includesZero": true
+          },
+          "finalTop1Accuracy": {
+            "delta": -0.0005,
+            "delta95Lower": -0.004034,
+            "delta95Upper": 0.003034,
+            "includesZero": true
+          },
+          "meanScansToResolution": {
+            "delta": -0.003333,
+            "delta95Lower": -0.012608,
+            "delta95Upper": 0.005941,
+            "includesZero": true
+          },
+          "resolvedWithinBudgetRate": {
+            "delta": -0.000333,
+            "delta95Lower": -0.001934,
+            "delta95Upper": 0.001267,
+            "includesZero": true
+          }
+        },
+        "pure_information_gain": {
+          "falseZoneActivationRate": {
+            "delta": 0.000167,
+            "delta95Lower": -0.000399,
+            "delta95Upper": 0.000733,
+            "includesZero": true
+          },
+          "finalTop1Accuracy": {
+            "delta": -0.002667,
+            "delta95Lower": -0.006362,
+            "delta95Upper": 0.001029,
+            "includesZero": true
+          },
+          "meanScansToResolution": {
+            "delta": 0.001,
+            "delta95Lower": -0.009175,
+            "delta95Upper": 0.011175,
+            "includesZero": true
+          },
+          "resolvedWithinBudgetRate": {
+            "delta": -0.001,
+            "delta95Lower": -0.002789,
+            "delta95Upper": 0.000789,
+            "includesZero": true
+          }
+        },
+        "risk_adjusted_detection_0_5": {
+          "falseZoneActivationRate": {
+            "delta": 0.0,
+            "delta95Lower": -0.0008,
+            "delta95Upper": 0.0008,
+            "includesZero": true
+          },
+          "finalTop1Accuracy": {
+            "delta": 0.000667,
+            "delta95Lower": -0.002665,
+            "delta95Upper": 0.003998,
+            "includesZero": true
+          },
+          "meanScansToResolution": {
+            "delta": -0.006,
+            "delta95Lower": -0.016047,
+            "delta95Upper": 0.004047,
+            "includesZero": true
+          },
+          "resolvedWithinBudgetRate": {
+            "delta": -0.000333,
+            "delta95Lower": -0.002181,
+            "delta95Upper": 0.001515,
+            "includesZero": true
+          }
+        },
+        "risk_adjusted_detection_1_0": {
+          "falseZoneActivationRate": {
+            "delta": -0.000167,
+            "delta95Lower": -0.001031,
+            "delta95Upper": 0.000698,
+            "includesZero": true
+          },
+          "finalTop1Accuracy": {
+            "delta": -0.000333,
+            "delta95Lower": -0.004618,
+            "delta95Upper": 0.003951,
+            "includesZero": true
+          },
+          "meanScansToResolution": {
+            "delta": -0.003667,
+            "delta95Lower": -0.013966,
+            "delta95Upper": 0.006633,
+            "includesZero": true
+          },
+          "resolvedWithinBudgetRate": {
+            "delta": -0.000833,
+            "delta95Lower": -0.002766,
+            "delta95Upper": 0.001099,
+            "includesZero": true
+          }
+        },
+        "risk_adjusted_detection_2_0": {
+          "falseZoneActivationRate": {
+            "delta": -0.000167,
+            "delta95Lower": -0.001031,
+            "delta95Upper": 0.000698,
+            "includesZero": true
+          },
+          "finalTop1Accuracy": {
+            "delta": -0.003333,
+            "delta95Lower": -0.008022,
+            "delta95Upper": 0.001355,
+            "includesZero": true
+          },
+          "meanScansToResolution": {
+            "delta": 0.003333,
+            "delta95Lower": -0.008336,
+            "delta95Upper": 0.015003,
+            "includesZero": true
+          },
+          "resolvedWithinBudgetRate": {
+            "delta": -0.002167,
+            "delta95Lower": -0.004308,
+            "delta95Upper": -2.5e-05,
+            "includesZero": false
+          }
+        },
+        "static_representative": {
+          "falseZoneActivationRate": {
+            "delta": -0.0005,
+            "delta95Lower": -0.001847,
+            "delta95Upper": 0.000847,
+            "includesZero": true
+          },
+          "finalTop1Accuracy": {
+            "delta": -0.012667,
+            "delta95Lower": -0.017502,
+            "delta95Upper": -0.007832,
+            "includesZero": false
+          },
+          "meanScansToResolution": {
+            "delta": 0.096833,
+            "delta95Lower": 0.075892,
+            "delta95Upper": 0.117774,
+            "includesZero": false
+          },
+          "resolvedWithinBudgetRate": {
+            "delta": -0.015833,
+            "delta95Lower": -0.019692,
+            "delta95Upper": -0.011975,
+            "includesZero": false
+          }
         }
       },
       "seedOffset": 0

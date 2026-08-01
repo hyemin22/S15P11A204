@@ -726,6 +726,16 @@ def _paired_comparison(
     }
 
 
+def _passes_paired_promotion_gate(
+    comparison: dict[str, dict[str, bool | float]],
+) -> bool:
+    return bool(
+        comparison["resolvedWithinBudgetRate"]["delta95Lower"] > 0
+        and comparison["falseZoneActivationRate"]["delta95Upper"] <= 0
+        and comparison["finalTop1Accuracy"]["delta95Lower"] >= 0
+    )
+
+
 def _public_reid_evidence(path: Path) -> dict[str, str | int | float | bool]:
     payload = json.loads(path.read_text(encoding="utf-8"))
     test = payload["testMetrics"]
@@ -833,6 +843,14 @@ def main() -> None:
             float(selection_aggregate[policy]["meanScansToResolution"]),
         ),
     )
+    selection_paired_comparisons = {
+        policy: _paired_comparison(
+            by_policy[("selection", policy)],
+            by_policy[("selection", "deployed_runtime")],
+        )
+        for policy in POLICIES
+        if policy != "deployed_runtime"
+    }
     sealed_aggregate = {
         policy: _round_metrics(_aggregate(by_policy[("sealed_test", policy)]))
         for policy in POLICIES
@@ -845,18 +863,24 @@ def main() -> None:
         for policy in POLICIES
         if policy != "deployed_runtime"
     }
+    selection_comparison = selection_paired_comparisons.get(selected)
     selected_comparison = sealed_paired_comparisons.get(selected)
-    proxy_material_improvement = bool(
+    selection_material_improvement = bool(
+        selection_comparison
+        and _passes_paired_promotion_gate(selection_comparison)
+    )
+    sealed_material_improvement = bool(
         selected_comparison
-        and selected_comparison["resolvedWithinBudgetRate"]["delta95Lower"] > 0
-        and selected_comparison["falseZoneActivationRate"]["delta95Upper"] <= 0
-        and selected_comparison["finalTop1Accuracy"]["delta95Lower"] >= 0
+        and _passes_paired_promotion_gate(selected_comparison)
+    )
+    proxy_material_improvement = (
+        selection_material_improvement and sealed_material_improvement
     )
     runtime_policy = RUNTIME_POLICY_IDS[
         selected if proxy_material_improvement else "deployed_runtime"
     ]
     result = {
-        "schemaVersion": "eyesonu-zone-policy-replay-v1",
+        "schemaVersion": "eyesonu-zone-policy-replay-v2",
         "status": "valid",
         "seed": args.seed,
         "episodesPerCellPerCohort": args.episodes_per_cell,
@@ -872,6 +896,7 @@ def main() -> None:
             "selectionCohort": {
                 "seedOffset": 0,
                 "aggregateByPolicy": selection_aggregate,
+                "pairedComparisonsAgainstDeployed": selection_paired_comparisons,
             },
             "sealedTestCohort": {
                 "seedOffset": 10_000_000,
@@ -907,6 +932,8 @@ def main() -> None:
         "promotionDecision": {
             "projectCctvGeneralization85Confirmed": False,
             "cameraUtilityCausalImprovementConfirmed": False,
+            "selectionPairedIntervalPassed": selection_material_improvement,
+            "sealedTestPairedIntervalPassed": sealed_material_improvement,
             "proxyMaterialImprovementOverDeployedConfirmed": proxy_material_improvement,
             "reason": (
                 "The public ReID artifact is a proxy and the four-zone topology replay is "
