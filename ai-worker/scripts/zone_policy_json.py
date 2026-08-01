@@ -54,7 +54,11 @@ def parse_json_text(text: str) -> JsonValue:
 
 
 def load_json(path: Path) -> JsonValue:
-    return parse_json_text(path.read_text(encoding="utf-8"))
+    try:
+        text = path.read_text(encoding="utf-8")
+    except UnicodeDecodeError as exc:
+        raise MissionValidationInputError(f"JSON input must be valid UTF-8: {path}") from exc
+    return parse_json_text(text)
 
 
 def canonical_json_sha256(path: Path) -> str:

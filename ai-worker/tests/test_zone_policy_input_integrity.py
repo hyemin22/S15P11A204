@@ -76,6 +76,30 @@ def test_duplicate_json_object_key_is_rejected_before_validation(tmp_path: Path)
         parse_json_text('{"outer": {"claim": true, "claim": false}}')
 
 
+def test_validator_rejects_non_utf8_input_without_traceback(tmp_path: Path) -> None:
+    repository = Path(__file__).resolve().parents[1]
+    output_path = tmp_path / "output.json"
+    completed = subprocess.run(
+        [
+            sys.executable,
+            "scripts/validate_zone_policy_mission.py",
+            "--result",
+            str(repository / PAIRED_SOURCE),
+            "--output",
+            str(output_path),
+        ],
+        cwd=repository,
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+
+    assert completed.returncode == 2
+    assert "JSON input must be valid UTF-8" in completed.stderr
+    assert "Traceback" not in completed.stderr
+    assert not output_path.exists()
+
+
 def test_runtime_callable_must_match_the_fixed_trusted_target(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
