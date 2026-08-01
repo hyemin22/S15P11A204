@@ -2,11 +2,14 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ProviderName = Literal["mock", "qwen"]
 EnvironmentName = Literal["development", "test", "production"]
+DEFAULT_PROBABILITY_TRUST_REGISTRY = (
+    Path(__file__).with_name("resources") / "zone_probability_trust_registry.json"
+)
 
 
 class Settings(BaseSettings):
@@ -31,6 +34,11 @@ class Settings(BaseSettings):
     server_attribute_enabled: bool = False
     server_attribute_manifest_path: Path = Path("training/solider_server_attribute_candidate.json")
     server_attribute_workspace: Path = Path.cwd()
+    probability_trust_registry_path: Path = DEFAULT_PROBABILITY_TRUST_REGISTRY
+    probability_evidence_signing_key: SecretStr | None = Field(default=None, min_length=32)
+    probability_request_max_age_seconds: int = Field(default=300, ge=30, le=3_600)
+    probability_request_future_skew_seconds: int = Field(default=30, ge=0, le=300)
+    probability_replay_cache_size: int = Field(default=10_000, ge=100, le=100_000)
 
 
 @lru_cache(maxsize=1)

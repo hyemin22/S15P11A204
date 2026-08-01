@@ -44,8 +44,8 @@
 
 ```powershell
 cd ai-worker
-uv sync --group realtime --frozen
-uv run --group realtime eyesonu-realtime
+uv sync --extra realtime --frozen
+uv run --extra realtime eyesonu-realtime
 ```
 
 주요 옵션:

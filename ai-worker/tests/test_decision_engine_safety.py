@@ -1,4 +1,5 @@
 import pytest
+from auth_support import TEST_INTERNAL_HEADERS
 from fastapi.testclient import TestClient
 
 from qwen_backend.config import Settings
@@ -388,7 +389,7 @@ def test_qwen_candidate_adapter_preserves_case_and_track_identity() -> None:
 
 def test_decision_endpoint_returns_case_level_result() -> None:
     app = create_app(Settings(provider="mock"))
-    with TestClient(app) as client:
+    with TestClient(app, headers=TEST_INTERNAL_HEADERS) as client:
         response = client.post(
             "/v1/candidates/decide",
             json={

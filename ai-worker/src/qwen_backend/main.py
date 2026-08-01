@@ -1,4 +1,3 @@
-import hmac
 import logging
 from collections.abc import Callable
 from typing import TypeVar
@@ -9,6 +8,12 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.requests import Request
 
+from .app_support import (
+    MockProviderInProductionError,
+    UnapprovedProductionProviderError,
+    authorize_internal_request,
+    build_provider,
+)
 from .config import Settings, get_settings
 from .decision_engine import review_on_provider_failure
 from .decision_gate import (
@@ -22,6 +27,7 @@ from .decision_schemas import (
     DecisionResponse,
     QwenDecisionRequest,
 )
+from .probability_provenance import ProbabilityRequestReplayGuard, load_probability_trust_registry
 from .providers import (
     AnalysisProvider,
     MockProvider,
@@ -38,6 +44,7 @@ from .schemas import (
     validate_local_image,
 )
 from .solider_artifact import inspect_solider_readiness
+from .zone_search_api import create_zone_search_router
 
 logger = logging.getLogger(__name__)
 _InferenceResult = TypeVar("_InferenceResult")
@@ -45,45 +52,6 @@ _InferenceResult = TypeVar("_InferenceResult")
 
 class InferenceQueueTimeout(RuntimeError):
     pass
-
-
-class MockProviderInProductionError(RuntimeError):
-    pass
-
-
-class UnapprovedProductionProviderError(RuntimeError):
-    pass
-
-
-def build_provider(settings: Settings) -> AnalysisProvider:
-    if settings.provider == "mock":
-        if settings.environment == "production":
-            raise MockProviderInProductionError("mock provider is disabled in production")
-        return MockProvider()
-    return Qwen3VLProvider(settings)
-
-
-def _authorize_internal_request(
-    settings: Settings, provided_key: str | None
-) -> JSONResponse | None:
-    if settings.internal_api_key is None:
-        if settings.provider == "qwen":
-            return JSONResponse(
-                status_code=503,
-                content=ErrorResponse(
-                    code="service_misconfigured",
-                    message="QWEN_INTERNAL_API_KEY must be configured for the Qwen provider",
-                ).model_dump(),
-            )
-        return None
-    if provided_key is None or not hmac.compare_digest(provided_key, settings.internal_api_key):
-        return JSONResponse(
-            status_code=401,
-            content=ErrorResponse(
-                code="unauthorized", message="internal API key is required"
-            ).model_dump(),
-        )
-    return None
 
 
 def create_app(
@@ -99,7 +67,28 @@ def create_app(
                 "only the configured Qwen3VL provider is allowed in production"
             )
     inference_limiter = CapacityLimiter(active_settings.inference_concurrency)
+    probability_trust_registry = load_probability_trust_registry(
+        active_settings.probability_trust_registry_path
+    )
+    probability_replay_guard = ProbabilityRequestReplayGuard(
+        max_age_seconds=active_settings.probability_request_max_age_seconds,
+        future_skew_seconds=active_settings.probability_request_future_skew_seconds,
+        cache_size=active_settings.probability_replay_cache_size,
+    )
     app = FastAPI(title="Qwen3-VL Candidate Analyzer", version="0.1.0")
+    app.include_router(
+        create_zone_search_router(
+            lambda provided_key: authorize_internal_request(active_settings, provided_key),
+            probability_trust_registry,
+            probability_replay_guard,
+            active_settings.environment,
+            (
+                active_settings.probability_evidence_signing_key.get_secret_value()
+                if active_settings.probability_evidence_signing_key is not None
+                else None
+            ),
+        )
+    )
 
     async def run_inference(function: Callable[[], _InferenceResult]) -> _InferenceResult:
         try:
@@ -161,7 +150,7 @@ def create_app(
         request: CandidateAnalysisRequest,
         x_internal_api_key: str | None = Header(default=None, alias="X-Internal-API-Key"),
     ) -> CandidateAnalysisResponse | JSONResponse:
-        authorization_error = _authorize_internal_request(active_settings, x_internal_api_key)
+        authorization_error = authorize_internal_request(active_settings, x_internal_api_key)
         if authorization_error is not None:
             return authorization_error
         try:
@@ -216,7 +205,7 @@ def create_app(
         request: DecisionRequest,
         x_internal_api_key: str | None = Header(default=None, alias="X-Internal-API-Key"),
     ) -> DecisionResponse | JSONResponse:
-        authorization_error = _authorize_internal_request(active_settings, x_internal_api_key)
+        authorization_error = authorize_internal_request(active_settings, x_internal_api_key)
         if authorization_error is not None:
             return authorization_error
         return await to_thread.run_sync(decide_candidates, request)
@@ -230,7 +219,7 @@ def create_app(
         request: QwenDecisionRequest,
         x_internal_api_key: str | None = Header(default=None, alias="X-Internal-API-Key"),
     ) -> DecisionResponse | JSONResponse:
-        authorization_error = _authorize_internal_request(active_settings, x_internal_api_key)
+        authorization_error = authorize_internal_request(active_settings, x_internal_api_key)
         if authorization_error is not None:
             return authorization_error
         try:

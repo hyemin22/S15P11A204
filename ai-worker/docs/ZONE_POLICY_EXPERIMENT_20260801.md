@@ -1,0 +1,153 @@
+# 구역 확률·카메라 선택 정책 실험 결과 (2026-08-01)
+
+## 최종 선택
+
+운영 기본값은 **검증된 모델 점수의 likelihood ratio 변환 + 6상태 posterior +
+posterior 가중 카메라 선택 + 정보이득 동점 해소**로 확정했다.
+
+`SOLIDER/Qwen 점수 → calibration base-rate 제거 LR → track 중복 제거 →
+zone-1..4/outside/unknown 갱신 → zone posterior × 카메라 운영계수 순위 → EIG tie-break`
+
+여기서 모델 판단과 알고리즘은 다음처럼 섞는다. SOLIDER Re-ID, Qwen/Sonnet 계열의
+인상착의 판단, 별도 속성 head는 각각 독립 validation에서 확률 보정을 마친
+`reid`·`semantic`·`attribute` 신호로만 들어온다. 각 신호의 calibration base rate를
+제거한 log-LR을 reliability 가중 평균하고 track 품질을 곱한다. 모델·보정기·manifest
+SHA-256과 검증 표본 수가 있어도 신뢰 레지스트리의 정확한 tuple과 일치하지 않으면
+API가 422로 거절한다. 현재 레지스트리는 PRID2011 proxy Re-ID만 개발·테스트 환경에
+허용하며, Qwen/Sonnet semantic 신호는 실제 보정 artifact를 등록하기 전까지 차단한다.
+따라서 생성형 모델의 문장형 확신이나 원시 similarity가 구역 확률을 직접 덮어쓰지 못한다.
+카메라 MATCH/NO_MATCH likelihood는 validation 선택군에서 고정한 신뢰도 `0.40`을
+지수로 적용한다. 한 카메라의 오탐·미검출이 독립이고 완전한 증거인 것처럼 posterior를
+과도하게 움직이는 것을 막기 위한 보수적 power-likelihood다.
+
+순수 EIG 정책은 유지해 비교했지만 최종 기본값으로 선택하지 않았다. 선택군과 밀봉
+테스트군을 다른 seed로 분리했고, 배포 코드가 반환한 `nextCameraId`를 재구현 없이
+그대로 실행한 정책이 해결률과 Top-1에서 가장 안정적이었기 때문이다.
+
+## 실제 공개 ReID 근거
+
+GPU 서버에서 회수한 PRID2011 cross-camera sealed 결과는 다음과 같다.
+
+| 지표 | 결과 |
+|---|---:|
+| known query | 100 |
+| distractor query | 148 |
+| known Rank-1 | 90.0% |
+| known Recall@5 | 95.0% |
+| distractor false-match rate | 13.51% |
+| 전체 자동판정 정확도 | 79.03% |
+
+따라서 현 모델은 **후보 검색 Top-K**에는 쓸 수 있지만, distractor까지 포함한 자동
+동일인 확정 85% 근거는 없다. 이 한계를 숨기기 위해 project CCTV 수치로 바꾸거나
+validation 결과를 test 결과로 쓰지 않는다.
+
+원본 근거는
+[`prid2011_solider_open_set_v3_revalidated_summary.json`](../experiments/results/evidence/prid2011_solider_open_set_v3_revalidated_summary.json)이며,
+해시는 replay 결과 JSON에 기록했다.
+
+## 4구역 paired replay
+
+- 모델 임베딩·공개 ReID 근거 생성: 인증된 Jupyter GPU 서버의 NVIDIA L40S 환경
+- 정책 replay: GPU가 필요 없는 deterministic CPU 계산이며 이번 수정본을 로컬에서
+  같은 seed로 재생성
+- seed: `20260801`
+- 독립 episode: 3,000개
+- cohort: 정책 선택 1,500개 + 밀봉 테스트 1,500개(서로 다른 seed offset)
+- 비교 정책: 고정 대표 카메라, 실제 배포 `nextCameraId`, 순수 EIG
+- 상황: 예상 위치 확실/불확실, 현재 관할, 녹화본 또는 관할 밖
+- stress: validation 보수값, 저하 카메라, 가림 stress
+- 동일 episode의 카메라 상태와 관측 난수를 세 정책에 똑같이 사용
+
+| 정책 | 예산 내 해결 | 최종 상태 Top-1 | 잘못된 구역 집중 | 평균 해결 scan |
+|---|---:|---:|---:|---:|
+| 고정 대표 카메라 | 60.53% | 78.20% | 0.87% | 4.230 |
+| **실제 배포 정책** | **62.07%** | **80.07%** | 0.60% | **4.141** |
+| 순수 EIG | 61.93% | 79.67% | **0.53%** | 4.147 |
+
+배포 정책은 밀봉군에서 고정 정책 대비 예산 내 해결 `+1.53%p`, 최종 Top-1
+`+1.87%p`, 평균 해결 scan `-0.089`, 잘못된 구역 고확신 `-0.27%p`였다.
+순수 EIG의 오집중률은 0.53%로 더 낮지만 해결률·Top-1·평균 scan이 배포 정책보다
+각각 근소하게 불리해 기본값에서 제외했다. 선택군에서도 배포 정책은 고정 정책 대비
+해결률·오집중률·평균 scan을 모두 개선했으며, 검증기는 선택군 또는 밀봉군에서
+오집중률이 baseline보다 악화되면 실패한다.
+
+전체 결과와 12개 cell별 수치는
+[`zone_policy_replay_20260801.json`](../experiments/results/zone_policy_replay_20260801.json)에
+있다. mission validator 결과는
+[`result.json`](../.omx/specs/autoresearch-zone-policy/result.json)에 있다.
+라이브 API의 세 가지 실패 가설과 curl 관측값은
+[`zone_policy_runtime_audit_20260801.json`](../experiments/results/zone_policy_runtime_audit_20260801.json)에
+기록했다.
+
+## Hybrid EIG 확대 실험과 승격 기각 (2026-08-02)
+
+`deployed_runtime`의 효용과 EIG를 정규화해 각각 25%, 50%, 75% 비중으로 섞은 세 정책을
+추가했다. 같은 episode의 카메라 상태·관측 난수를 여섯 정책에 공유하고, seed를
+`20260802`로 바꿔 selection 6,000회와 sealed 6,000회를 다시 실행했다.
+
+| 정책 | sealed 해결률 | sealed Top-1 | 잘못된 구역 집중 | 평균 해결 scan |
+|---|---:|---:|---:|---:|
+| **기존 배포 정책** | 61.350% | 79.233% | **0.933%** | 4.2067 |
+| Hybrid EIG 25% | **61.367%** | **79.350%** | 0.967% | **4.2057** |
+| Hybrid EIG 50% | 61.350% | **79.350%** | 0.950% | 4.2043 |
+| Hybrid EIG 75% | 61.317% | 79.183% | 0.967% | 4.2063 |
+| 순수 EIG | 61.267% | 78.900% | 0.983% | 4.2093 |
+
+selection의 점 추정 순위는 Hybrid EIG 25%가 1위였지만, sealed paired 해결률 차이는
+`+0.0167%p`이고 95% 신뢰구간은 `-0.0698%p ~ +0.1031%p`로 0을 포함했다. Top-1,
+오집중률, 평균 scan 차이의 신뢰구간도 모두 0을 포함했다. 따라서
+`proxyMaterialImprovementOverDeployedConfirmed=false`로 판정하고 **런타임은 기존
+`deployed_runtime`을 유지**한다. 작은 점 추정 차이만으로 카메라 정책을 바꾸지 않는 것이
+현재 증거에서 가장 안전하다.
+
+확대 artifact는
+[`zone_policy_hybrid_replay_large_20260802.json`](../experiments/results/zone_policy_hybrid_replay_large_20260802.json)이며,
+각 Hybrid의 기존 배포 정책 대비 paired 차이와 95% 구간을 포함한다.
+
+## 수치의 증거 경계
+
+replay는 공개 ReID 지표의 보수 operating point를 사용한 deterministic Monte Carlo다.
+실제 16대 카메라의 동기화 counterfactual 영상이 아니므로 다음 주장을 하지 않는다.
+
+- 프로젝트 CCTV 구역 일반화 85% 달성
+- EIG의 인과적 운영 개선 확정
+- 자동 동일인 확정 가능
+
+프로젝트 승격 수치는 16대 카메라에서 같은 시간대의 모든 관측을 보존한 뒤, 정책이
+선택한 카메라만 시간순으로 공개하는 sealed replay가 생겼을 때 계산한다.
+
+## 해결한 운영 리스크
+
+| 리스크 | 적용한 차단책 |
+|---|---|
+| raw similarity를 확률로 오인 | calibration base rate와 보정기 provenance 없으면 API 422 |
+| 같은 물리 track을 여러 카메라에서 곱함 | upstream multi-camera tracker의 필수 `correlationGroupId`별 한 건만 반영 |
+| 2,000건 window 경계에서 같은 track 재적용 | 응답의 서명 대상 dedup digest 상태를 다음 revision에 의무 전달하고 event/track/observation 재사용 억제 |
+| 카메라/시간 prior 이중 계산 | 후보 LR에는 appearance·semantic만, 위치·시간은 posterior 단계에만 사용 |
+| 관할 밖을 네 구역에 강제 | `outside`, `unknown`을 포함한 6상태 정규화 |
+| 카메라 미검출을 확정 부재로 오인 | 검증된 sensitivity·FPR·coverage·health로 약한 음성 likelihood 계산 |
+| 고장난 카메라 선택 | unavailable/already-scanned 카메라를 순위에서 제외 |
+| 모델이 사람을 자동 확정 | 모든 응답에서 `operatorReviewRequired=true`, `autoMatchAllowed=false` |
+| 오래된 구역 명령으로 역전 | `routingRevision <= activeRoutingRevision` 확률 요청 자체를 422로 차단 |
+| 위조 SHA 또는 operating point 수치 변조 | 모델·보정기·manifest와 camera sensitivity·FPR·operating-point tuple을 신뢰 레지스트리와 대조 |
+
+남은 성능 리스크는 코드로 숨기지 않고 안전 모드로 봉쇄했다. 즉 모델이 불확실하면
+후보를 관리자에게 올리고 네 구역 탐색을 계속하며, 관리자 확정 전에는 젯슨 집중
+구역을 바꾸지 않는다.
+
+## 재현 명령
+
+```bash
+uv run python scripts/benchmark_zone_probability_policy.py \
+  --episodes-per-cell 125 \
+  --seed 20260801 \
+  --public-reid-result experiments/results/evidence/prid2011_solider_open_set_v3_revalidated_summary.json \
+  --output experiments/results/zone_policy_replay_20260801.json
+
+uv run python scripts/validate_zone_policy_mission.py \
+  --result experiments/results/zone_policy_replay_20260801.json \
+  --output .omx/specs/autoresearch-zone-policy/result.json
+```
+
+학습·임베딩 추출은 GPU 서버에서 수행하고, LR/HMM/카메라 순위 계산은 CPU 계산량이
+작으므로 AI 워커 프로세스에서 실행한다.

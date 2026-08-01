@@ -1,0 +1,160 @@
+from __future__ import annotations
+
+# pyright: reportPrivateUsage=false
+import random
+
+import pytest
+
+import scripts.benchmark_zone_probability_policy as benchmark
+from qwen_backend.zone_probability_schemas import (
+    CandidatePoolStatus,
+    EvidenceDeduplicationState,
+    RankedCamera,
+    ZonePosteriorItem,
+    ZoneProbabilityRequest,
+    ZoneProbabilityResponse,
+)
+
+
+def _response(
+    zone_probabilities: tuple[float, float, float, float],
+    ranked_cameras: tuple[RankedCamera, ...] = (),
+) -> ZoneProbabilityResponse:
+    remaining = 1.0 - sum(zone_probabilities)
+    most_likely_zone_id = max(range(1, 5), key=lambda zone_id: zone_probabilities[zone_id - 1])
+    return ZoneProbabilityResponse(
+        case_id="benchmark-test",
+        routing_revision=1,
+        candidate_assessments=(),
+        candidate_pool_status=CandidatePoolStatus.SEARCH_BROADLY,
+        deduplication_state=EvidenceDeduplicationState(source_routing_revision=1),
+        suppressed_replayed_event_ids=(),
+        suppressed_correlated_event_ids=(),
+        suppressed_alternative_event_ids=(),
+        zone_posterior=tuple(
+            ZonePosteriorItem(zone_id=zone_id, probability=probability)
+            for zone_id, probability in enumerate(zone_probabilities, start=1)
+        ),
+        zone_candidate_summaries=(),
+        most_likely_zone_id=most_likely_zone_id,
+        most_likely_zone_probability=zone_probabilities[most_likely_zone_id - 1],
+        posterior_entropy=0.0,
+        outside_probability=remaining / 2.0,
+        unknown_probability=remaining / 2.0,
+        ranked_cameras=ranked_cameras,
+        next_camera_id=None,
+    )
+
+
+def test_final_scan_false_zone_activation_is_counted(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    point = benchmark.OperatingPoint("test", 0.84, 0.09, 0.0)
+    cameras = benchmark._cameras(random.Random(7), point)
+    responses = iter(
+        (
+            _response((0.20, 0.20, 0.20, 0.20)),
+            _response((0.04, 0.80, 0.03, 0.03)),
+        )
+    )
+    monkeypatch.setattr(benchmark, "MAX_SCANS", 1)
+
+    def fake_assess(_request: ZoneProbabilityRequest) -> ZoneProbabilityResponse:
+        return next(responses)
+
+    monkeypatch.setattr(benchmark, "assess_zone_probability", fake_assess)
+
+    outcome = benchmark._run_episode(
+        episode_id="final-scan-false-activation",
+        cohort="sealed_test",
+        scenario="currently_inside",
+        point=point,
+        policy="static_representative",
+        target=1,
+        cameras=cameras,
+        evidence=(),
+        prior=benchmark._prior(random.Random(9), "currently_inside", 1),
+        observation_draws={camera.camera_id: 1.0 for camera in cameras},
+    )
+
+    assert outcome.false_zone_activation is True
+
+
+def test_hybrid_policy_weight_changes_camera_choice() -> None:
+    point = benchmark.OperatingPoint("test", 0.84, 0.09, 0.0)
+    cameras = benchmark._cameras(random.Random(11), point)
+    ranked = (
+        RankedCamera(
+            camera_id="1-1",
+            zone_id=1,
+            position=1,
+            zone_probability=0.55,
+            expected_information_gain=0.10,
+            operational_factor=0.90,
+            utility=0.60,
+        ),
+        RankedCamera(
+            camera_id="2-1",
+            zone_id=2,
+            position=1,
+            zone_probability=0.30,
+            expected_information_gain=0.50,
+            operational_factor=0.80,
+            utility=0.40,
+        ),
+    )
+    response = _response((0.55, 0.30, 0.05, 0.05), ranked)
+
+    utility_focused = benchmark._choose_camera(
+        "hybrid_eig_0_25", response, cameras, frozenset()
+    )
+    information_focused = benchmark._choose_camera(
+        "hybrid_eig_0_75", response, cameras, frozenset()
+    )
+
+    assert utility_focused is not None
+    assert utility_focused.camera_id == "1-1"
+    assert information_focused is not None
+    assert information_focused.camera_id == "2-1"
+
+
+def test_paired_comparison_reports_zero_difference() -> None:
+    baseline = [
+        benchmark.EpisodeOutcome(
+            cohort="sealed_test",
+            episode_id=f"episode-{index}",
+            scenario="location_uncertain",
+            operating_point="test",
+            policy="deployed_runtime",
+            target_state=1,
+            scans_to_resolution=3,
+            resolved_within_budget=True,
+            final_top1_correct=True,
+            false_zone_activation=False,
+        )
+        for index in range(4)
+    ]
+    candidate = [
+        benchmark.EpisodeOutcome(
+            cohort=outcome.cohort,
+            episode_id=outcome.episode_id,
+            scenario=outcome.scenario,
+            operating_point=outcome.operating_point,
+            policy="hybrid_eig_0_25",
+            target_state=outcome.target_state,
+            scans_to_resolution=outcome.scans_to_resolution,
+            resolved_within_budget=outcome.resolved_within_budget,
+            final_top1_correct=outcome.final_top1_correct,
+            false_zone_activation=outcome.false_zone_activation,
+        )
+        for outcome in baseline
+    ]
+
+    comparison = benchmark._paired_comparison(candidate, baseline)
+
+    assert comparison["resolvedWithinBudgetRate"] == {
+        "delta": 0.0,
+        "delta95Lower": 0.0,
+        "delta95Upper": 0.0,
+        "includesZero": True,
+    }

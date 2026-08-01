@@ -7,10 +7,11 @@
 계약은 바뀌지 않는다.
 
 Sonnet 보조 헤드는 운영 경로에 승격하지 않았다. 동일한 group-heldout 비교에서
-baseline `0.856410`보다 Sonnet `0.830769`가 낮았기 때문이다. 선택 결과와
-체크포인트 해시는
-[`training/candidate_runtime_selection.json`](../training/candidate_runtime_selection.json)에
-고정했다.
+baseline `0.856410`보다 Sonnet `0.830769`가 낮았기 때문이다. 비교 결과와
+원격 체크포인트 경로는
+[`experiments/results/solider_ft_sonnet_comparison_20260724.json`](../experiments/results/solider_ft_sonnet_comparison_20260724.json)에
+고정했다. 이 결과 파일에는 체크포인트 SHA-256이 없으므로 해시가 봉인된 운영
+모델 아티팩트로 간주하지 않는다.
 
 ## 서비스 안에서 맡는 역할
 
@@ -86,9 +87,59 @@ export QWEN_CANDIDATE_CLIP_CHECKPOINT=openai/clip-vit-large-patch14
 
 ## 중앙 AI 워커 설정
 
+이 체크아웃에서 구역 확률·카메라 선택 계산기를 직접 실행하는 경로는
+`qwen_backend.main:app`의 `POST /v1/search-routing/probability`다. 중앙
+`apps/ai-search-worker`가 저장소 poll·영상 다운로드·후보 crop 생성을 담당한 뒤 이
+내부 API를 호출해야 한다. 현재 후보 런타임은 원시 `similarity`까지만 반환하므로 실제
+calibrator 실행과 이 API 호출을 잇는 운영 caller는 아직 승격 조건이다. 원시
+`similarity`만으로는 호출하지 않는다.
+AI 워커 모델 단계가 다음 값을 함께 만들어야 한다.
+
+- `correlationGroupId`: 카메라 간 동일 물리 track association 키
+- `observationGroupId`: 같은 카메라·녹화 세그먼트의 Top-K 후보 묶음 키
+- `trackId`: `recordingId` 또는 tracker-run 범위를 포함한 카메라 내 고유 track 키
+- 보정된 `probability`, base rate, 모델·보정기·manifest SHA-256
+- 사건 DB의 `activeRoutingRevision`과 새 `routingRevision`
+- 매 요청의 UUID `requestId`와 timezone이 있는 `issuedAt`
+- 앞 revision 응답의 `previousDeduplicationState`(event/correlation/observation SHA-256
+  digest); 2,000건 window 사이의 동일 증거 재적용 방지
+- 16대 카메라의 `zoneId`, `position`, health/coverage/freshness
+- 검증된 sensitivity/FPR operating-point ID·SHA-256·표본 수
+
+누락·위조 provenance, 잘못된 HMAC-SHA256 요청 서명, 누락된 continuation dedup 상태,
+불완전한 4×4 토폴로지는 422로 fail-closed 된다. 만료·재전송·사건별 stale revision은
+409로 거부한다. 서명은
+사건·revision·후보 확률·그룹 키·dedup 상태·카메라 운영값을 포함한 요청 전체를
+결속한다. 저장된 후보 이벤트의 `similarity`만 있는 과거
+레코드는 확률로 변환하지 않고
+`uncalibrated_similarity` 검토 경로에 남긴다. 개발 요청은 다음 명령으로 생성한다.
+
+서명은 전송 중 확률 변조를 막는 장치이지 calibration 정확도의 증거는 아니다. 서명
+권한은 실제 봉인 calibrator를 실행하는 producer에만 주고, CLI에서 임의 숫자에 운영
+서명을 붙이는 경로는 허용하지 않는다. 현재 워커의 nonce/revision guard는 프로세스 내
+방어이며, 실제 연결 전 중앙 백엔드가 `(caseId, requestId)`와 최신 revision을 DB에
+영속화하고 compare-and-set으로 중복 요청을 차단해야 한다.
+
+`candidateAssessments`에는 후보군 전체가 보정 확률순으로 남는다. 같은
+`observationGroupId`의 후보는 한 영상 세그먼트에서 서로 경쟁하는 Top-K이므로
+`zonePosterior`에는 가장 강한 후보 한 건만 사용한다. 나머지는
+`suppressedAlternativeEventIds`와 `usedForZoneUpdate=false`로 표시해 후보 화면에는
+보존하면서 구역 확률의 중복 곱셈을 막는다. 응답의 `zoneCandidateSummaries`와
+`mostLikelyZoneProbability`가 각각 구역별 후보 요약과 해당 구역에 실종자가 있을
+posterior를 제공한다.
+
+```bash
+export QWEN_PROBABILITY_EVIDENCE_SIGNING_KEY='development-only-key-at-least-32-characters'
+uv run uvicorn qwen_backend.main:app --host 127.0.0.1 --port 8080
+uv run python scripts/sample_zone_probability_request.py | \
+  curl -sS -X POST http://127.0.0.1:8080/v1/search-routing/probability \
+  -H 'Content-Type: application/json' --data-binary @-
+```
+
 `S15P11A204/apps/ai-search-worker/.env`에 다음 값을 설정한다.
 
 ```dotenv
+QWEN_PROBABILITY_EVIDENCE_SIGNING_KEY=inject-from-secret-store
 EYESONU_AI_MODEL_BACKEND=eyesonu_ai_worker.command_candidate_model:create_model
 EYESONU_AI_COMMAND_MODEL_KEY=hybrid-solider-clip-v1
 EYESONU_AI_COMMAND_MODEL_EXECUTABLE=/home/j-i15a204/.conda/envs/qwen3vl/bin/python

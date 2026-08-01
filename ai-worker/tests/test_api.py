@@ -2,6 +2,7 @@ import time
 from pathlib import Path
 
 import pytest
+from auth_support import TEST_INTERNAL_HEADERS
 from fastapi.testclient import TestClient
 
 from qwen_backend.config import Settings
@@ -16,7 +17,7 @@ from qwen_backend.schemas import (
 
 def test_health_does_not_load_model() -> None:
     app = create_app(Settings(provider="mock"))
-    with TestClient(app) as client:
+    with TestClient(app, headers=TEST_INTERNAL_HEADERS) as client:
         response = client.get("/health")
     assert response.status_code == 200
     assert response.json()["status"] == "degraded"
@@ -27,7 +28,7 @@ def test_analyze_happy_path(tmp_path: Path) -> None:
     image = tmp_path / "candidate.jpg"
     image.write_bytes(b"fixture")
     app = create_app(Settings(provider="mock", image_root=tmp_path))
-    with TestClient(app) as client:
+    with TestClient(app, headers=TEST_INTERNAL_HEADERS) as client:
         response = client.post(
             "/v1/candidates/analyze",
             json={
@@ -66,7 +67,7 @@ def test_analyze_downgrades_provider_match_to_review(tmp_path: Path) -> None:
         Settings(provider="mock", image_root=tmp_path),
         provider=MatchProvider(),
     )
-    with TestClient(app) as client:
+    with TestClient(app, headers=TEST_INTERNAL_HEADERS) as client:
         response = client.post(
             "/v1/candidates/analyze",
             json={
@@ -86,7 +87,7 @@ def test_analyze_score_can_feed_case_decision(tmp_path: Path) -> None:
     image = tmp_path / "candidate.jpg"
     image.write_bytes(b"fixture")
     app = create_app(Settings(provider="mock", image_root=tmp_path))
-    with TestClient(app) as client:
+    with TestClient(app, headers=TEST_INTERNAL_HEADERS) as client:
         analysis = client.post(
             "/v1/candidates/analyze",
             json={
@@ -129,7 +130,7 @@ def test_decide_with_qwen_runs_provider_and_case_decision(tmp_path: Path) -> Non
     image = tmp_path / "candidate.jpg"
     image.write_bytes(b"fixture")
     app = create_app(Settings(provider="mock", image_root=tmp_path))
-    with TestClient(app) as client:
+    with TestClient(app, headers=TEST_INTERNAL_HEADERS) as client:
         response = client.post(
             "/v1/candidates/decide-with-qwen",
             json={
@@ -172,7 +173,7 @@ def test_decide_with_qwen_fails_closed_when_provider_fails(tmp_path: Path) -> No
             raise ProviderInferenceError("simulated failure")
 
     app = create_app(Settings(provider="mock", image_root=tmp_path), provider=FailingProvider())
-    with TestClient(app) as client:
+    with TestClient(app, headers=TEST_INTERNAL_HEADERS) as client:
         response = client.post(
             "/v1/candidates/decide-with-qwen",
             json={
@@ -218,9 +219,21 @@ def test_decision_endpoint_requires_internal_key_when_configured() -> None:
     assert valid.status_code == 200
 
 
-def test_qwen_provider_rejects_missing_internal_key() -> None:
-    app = create_app(Settings(provider="qwen"))
+def test_mock_provider_rejects_missing_internal_key_configuration() -> None:
+    app = create_app(Settings(provider="mock", internal_api_key=None))
     with TestClient(app) as client:
+        response = client.post(
+            "/v1/candidates/decide",
+            json={"caseId": "case-1", "candidates": []},
+        )
+
+    assert response.status_code == 503
+    assert response.json()["code"] == "service_misconfigured"
+
+
+def test_qwen_provider_rejects_missing_internal_key() -> None:
+    app = create_app(Settings(provider="qwen", internal_api_key=None))
+    with TestClient(app, headers=TEST_INTERNAL_HEADERS) as client:
         response = client.post(
             "/v1/candidates/decide",
             json={"caseId": "case-1", "candidates": []},
@@ -247,7 +260,7 @@ def test_inference_queue_timeout_returns_503(tmp_path: Path) -> None:
         ),
         provider=SlowProvider(),
     )
-    with TestClient(app) as client:
+    with TestClient(app, headers=TEST_INTERNAL_HEADERS) as client:
         response = client.post(
             "/v1/candidates/analyze",
             json={
@@ -266,7 +279,7 @@ def test_analyze_accepts_camel_case_contract(tmp_path: Path) -> None:
     image = tmp_path / "candidate.png"
     image.write_bytes(b"fixture")
     app = create_app(Settings(provider="mock", image_root=tmp_path))
-    with TestClient(app) as client:
+    with TestClient(app, headers=TEST_INTERNAL_HEADERS) as client:
         response = client.post(
             "/v1/candidates/analyze",
             json={
@@ -283,7 +296,7 @@ def test_analyze_accepts_camel_case_contract(tmp_path: Path) -> None:
 
 def test_analyze_missing_image_is_422(tmp_path: Path) -> None:
     app = create_app(Settings(provider="mock", image_root=tmp_path))
-    with TestClient(app) as client:
+    with TestClient(app, headers=TEST_INTERNAL_HEADERS) as client:
         response = client.post(
             "/v1/candidates/analyze",
             json={
@@ -301,7 +314,7 @@ def test_analyze_rejects_image_outside_root(tmp_path: Path) -> None:
     image = tmp_path.parent / "outside.jpg"
     image.write_bytes(b"fixture")
     app = create_app(Settings(provider="mock", image_root=tmp_path))
-    with TestClient(app) as client:
+    with TestClient(app, headers=TEST_INTERNAL_HEADERS) as client:
         response = client.post(
             "/v1/candidates/analyze",
             json={
@@ -329,7 +342,7 @@ def test_provider_failure_is_503(tmp_path: Path) -> None:
     image = tmp_path / "candidate.jpg"
     image.write_bytes(b"fixture")
     app = create_app(Settings(provider="qwen", image_root=tmp_path), provider=FailingProvider())
-    with TestClient(app) as client:
+    with TestClient(app, headers=TEST_INTERNAL_HEADERS) as client:
         response = client.post(
             "/v1/candidates/analyze",
             json={

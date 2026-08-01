@@ -16,10 +16,10 @@ Windows와 NVIDIA GPU 기준입니다. Python 3.11 이상과
 
 ```powershell
 cd ai-worker
-uv sync --group realtime --frozen
+uv sync --extra realtime --frozen
 New-Item -ItemType Directory -Force models
 # 검증된 yolo11n.pt 파일을 models/yolo11n.pt에 배치
-uv run --group realtime eyesonu-realtime
+uv run --extra realtime eyesonu-realtime
 ```
 
 기본 프로필은 다음 인상착의입니다.
@@ -36,7 +36,7 @@ uv run --group realtime eyesonu-realtime
 다른 카메라나 YOLO 가중치를 지정할 수 있습니다.
 
 ```powershell
-uv run --group realtime eyesonu-realtime `
+uv run --extra realtime eyesonu-realtime `
   --camera-index 1 `
   --yolo-weights models/yolo11n.pt `
   --auto-save-interval 30 `
@@ -58,8 +58,29 @@ uv run --group realtime eyesonu-realtime `
 
 ```powershell
 uv sync --frozen
-uv run uvicorn qwen_backend.main:app --host 0.0.0.0 --port 8080
+$env:QWEN_INTERNAL_API_KEY = "<secret-store에서 주입>"
+uv run uvicorn qwen_backend.main:app --host 127.0.0.1 --port 8080
 ```
+
+`/health`를 제외한 모든 API는 provider 종류와 무관하게 `X-Internal-API-Key`를
+요구한다. 키가 없으면 보호 API는 `503`, 키가 틀리거나 누락되면 `401`로 닫힌다.
+외부 인터페이스 바인딩은 중앙 백엔드 프록시·방화벽·TLS가 준비된 별도 연동 작업에서만
+허용한다.
+
+구역 확률 API의 개발용 신뢰 레지스트리와 4×4 요청 계약은 다음처럼 실제 HTTP로
+확인할 수 있습니다. 이 샘플은 PRID2011 proxy provenance라 production 환경에서는
+의도적으로 거절됩니다.
+
+```powershell
+$env:QWEN_PROBABILITY_EVIDENCE_SIGNING_KEY = "development-only-key-at-least-32-characters"
+uv run python scripts/sample_zone_probability_request.py |
+  curl.exe -sS -X POST http://127.0.0.1:8080/v1/search-routing/probability `
+    -H "Content-Type: application/json" `
+    -H "X-Internal-API-Key: $env:QWEN_INTERNAL_API_KEY" --data-binary "@-"
+```
+
+같은 키를 API 서버 프로세스에도 주입해야 한다. 운영 키는 저장소나 요청 본문에 넣지
+않고 secret store에서 AI 워커와 확률 API에만 주입한다.
 
 중앙 AI 워커의 기본 흐름은 다음과 같습니다.
 
@@ -72,32 +93,41 @@ uv run uvicorn qwen_backend.main:app --host 0.0.0.0 --port 8080
 API와 저장소 연동 계약은 다음 문서에 정리되어 있습니다.
 
 - [AI 검색 런타임 연동](docs/AI_SEARCH_RUNTIME_INTEGRATION.md)
+- [구역별 과거 영상 탐색과 젯슨 전환 정책](docs/ZONE_CAMERA_SEARCH_ROUTING.md)
+- [구역별 실종자 확률과 다음 카메라 선택 설계](docs/ZONE_MISSING_PERSON_PROBABILITY.md)
+- [구역 확률·카메라 선택 정책 실험 결과](docs/ZONE_POLICY_EXPERIMENT_20260801.md)
+- [외부 연결 없는 구역 확률 검증 대시보드](dashboard/README.md)
 - [모델 선택과 증류 결정](docs/MODEL_SELECTION_AND_DISTILLATION_DECISION.md)
 - [SOLIDER 서버 속성 통합](docs/SOLIDER_SERVER_ATTRIBUTE_INTEGRATION.md)
 
 ## 검증
 
 ```powershell
-uv run --group realtime pytest -q
-uv run --group realtime ruff check src tests
-uv run --group realtime basedpyright
+uv run --extra realtime pytest -q
+uv run --extra realtime ruff check src tests
+uv run --extra realtime basedpyright
 uv lock --check
 ```
+
+구역 대시보드는 현재 mock-only로 고정되어 중앙 백엔드·Jetson·AI Worker API를 호출하지
+않습니다. `cd dashboard; npm.cmd test; npm.cmd run build`로 응답 불변식과 화면 빌드를
+별도로 검증합니다. 향후 연결은 브라우저에서 내부 API를 직접 호출하지 않고 중앙 백엔드
+프록시 계약을 거치는 별도 작업으로 남겨 두었습니다.
 
 기본 테스트는 모델 가중치·원본 CCTV crop·대형 실행 노트북 없이 재현 가능한 배포 계약만
 실행합니다. 별도 연구 데이터 번들이 준비된 환경에서는 다음 명령으로 보존된
 track-heldout/person-crop 산출물 계약도 검증합니다.
 
 ```powershell
-uv run --group realtime pytest -q -m external_research_artifact `
+uv run --extra realtime pytest -q -m external_research_artifact `
   -o "addopts="
 ```
 
 실시간 데모의 CLI 경계도 확인합니다.
 
 ```powershell
-uv run --group realtime eyesonu-realtime --help
-uv run --group realtime eyesonu-realtime --camera-index 99 --headless --max-frames 1
+uv run --extra realtime eyesonu-realtime --help
+uv run --extra realtime eyesonu-realtime --camera-index 99 --headless --max-frames 1
 ```
 
 두 번째 명령은 카메라 열기 실패를 한 줄 오류로 반환하는 음수 경로입니다.

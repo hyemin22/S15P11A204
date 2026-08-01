@@ -1,0 +1,113 @@
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+
+RUNTIME_POLICY_IDS = {
+    "static_representative": "static_representative",
+    "deployed_runtime": "lr_hmm_posterior_weighted_coverage_eig_tiebreak",
+    "pure_information_gain": "lr_hmm_pure_information_gain",
+    "hybrid_eig_0_25": "lr_hmm_hybrid_eig_0_25",
+    "hybrid_eig_0_50": "lr_hmm_hybrid_eig_0_50",
+    "hybrid_eig_0_75": "lr_hmm_hybrid_eig_0_75",
+}
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Validate the zone-policy autoresearch mission")
+    parser.add_argument("--result", type=Path, required=True)
+    parser.add_argument("--output", type=Path, required=True)
+    args = parser.parse_args()
+    result = json.loads(args.result.read_text(encoding="utf-8"))
+    replay = result["topologyReplayEvidence"]
+    selection_aggregate = replay["selectionCohort"]["aggregateByPolicy"]
+    sealed_aggregate = replay["sealedTestCohort"]["aggregateByPolicy"]
+    static_baseline = sealed_aggregate["static_representative"]
+    deployed = sealed_aggregate["deployed_runtime"]
+    selected_name = result["selectedPolicy"]
+    selected_comparison = replay["sealedTestCohort"][
+        "pairedComparisonsAgainstDeployed"
+    ].get(selected_name)
+    paired_improvement = bool(
+        selected_comparison
+        and selected_comparison["resolvedWithinBudgetRate"]["delta95Lower"] > 0
+        and selected_comparison["falseZoneActivationRate"]["delta95Upper"] <= 0
+        and selected_comparison["finalTop1Accuracy"]["delta95Lower"] >= 0
+    )
+    promotion = result["promotionDecision"]
+    expected_runtime_policy = RUNTIME_POLICY_IDS[
+        selected_name if paired_improvement else "deployed_runtime"
+    ]
+    expected_paired_count = (
+        len(replay["scenarios"])
+        * len(replay["operatingPoints"])
+        * result["episodesPerCellPerCohort"]
+    )
+    safety = result["runtimeSafetyContract"]
+    checks = {
+        "result_valid": result["status"] == "valid",
+        "selected_policy_exists_in_both_cohorts": (
+            selected_name in selection_aggregate and selected_name in sealed_aggregate
+        ),
+        "selection_and_test_are_sealed": (
+            replay["selectionCohort"]["seedOffset"]
+            != replay["sealedTestCohort"]["seedOffset"]
+        ),
+        "paired_episode_count_is_sealed_only": (
+            result["pairedEpisodeCount"] == expected_paired_count
+        ),
+        "deployed_resolution_improved_over_static": (
+            deployed["resolvedWithinBudgetRate"]
+            > static_baseline["resolvedWithinBudgetRate"]
+        ),
+        "deployed_top1_improved_over_static": (
+            deployed["finalTop1Accuracy"] > static_baseline["finalTop1Accuracy"]
+        ),
+        "false_activation_within_manual_review_guardrail": (
+            deployed["falseZoneActivationRate"] <= 0.05
+            and safety["autoMatchAllowed"] is False
+            and safety["operatorReviewRequired"] is True
+        ),
+        "deployed_mean_scans_improved_over_static": (
+            deployed["meanScansToResolution"]
+            < static_baseline["meanScansToResolution"]
+        ),
+        "promotion_decision_matches_paired_interval": (
+            promotion["proxyMaterialImprovementOverDeployedConfirmed"]
+            is paired_improvement
+        ),
+        "runtime_policy_matches_promotion_decision": (
+            result["selectedRuntimePolicy"] == expected_runtime_policy
+        ),
+        "operator_review_enforced": safety["operatorReviewRequired"] is True,
+        "auto_match_disabled": safety["autoMatchAllowed"] is False,
+        "provenance_required": safety["probabilityProvenanceRequired"] is True,
+        "trusted_registry_required": safety["trustedRegistryAllowlistRequired"] is True,
+        "stale_probability_revision_rejected": safety["staleProbabilityRevisionRejected"]
+        is True,
+        "project_claim_blocked": (
+            promotion["projectCctvGeneralization85Confirmed"] is False
+        ),
+    }
+    passed = all(checks.values())
+    artifact = {
+        "schemaVersion": "autoresearch-mission-result-v1",
+        "status": "passed" if passed else "failed",
+        "passed": passed,
+        "summary": (
+            f"selected={selected_name}; checks="
+            + ",".join(name for name, value in checks.items() if not value)
+        ),
+        "checks": checks,
+        "outputArtifact": args.result.as_posix(),
+    }
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    args.output.write_text(json.dumps(artifact, indent=2, sort_keys=True) + "\n")
+    print(json.dumps(artifact, sort_keys=True))
+    if not passed:
+        raise SystemExit(1)
+
+
+if __name__ == "__main__":
+    main()
