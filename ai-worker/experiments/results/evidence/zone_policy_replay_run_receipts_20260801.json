@@ -1,5 +1,16 @@
 {
   "schemaVersion": "eyesonu-zone-policy-run-receipts-v1",
+  "commandRetentionBoundary": "The first two captures retain only the capture command SHA-256; the third capture retains the exact command and its matching SHA-256.",
+  "captureCommandReceipts": [
+    {
+      "sha256": "5b1070bd2d643bfed6f1660f057020d74fa5c6d625e0ac07ee18072af92cac8f",
+      "exactCommandRecorded": false
+    },
+    {
+      "sha256": "7598de452664ce755b6b2e9af46a850b75d9448074f3133eaa7d5e7758984577",
+      "exactCommandRecorded": true
+    }
+  ],
   "command": "uv run --offline python scripts/benchmark_zone_probability_policy.py --episodes-per-cell 500 --seed 20260806 --public-reid-result experiments/results/evidence/prid2011_solider_open_set_v3_revalidated_summary.json --paired-evidence-output experiments/results/evidence/zone_policy_paired_outcomes_20260801.jsonl.zlib --output experiments/results/zone_policy_risk_replay_large_20260801.json",
   "commandSha256": "7598de452664ce755b6b2e9af46a850b75d9448074f3133eaa7d5e7758984577",
   "environment": {

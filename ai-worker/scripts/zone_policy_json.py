@@ -53,16 +53,19 @@ def parse_json_text(text: str) -> JsonValue:
         ) from exc
 
 
-def load_json(path: Path) -> JsonValue:
+def parse_json_bytes(data: bytes, *, label: str = "JSON input") -> JsonValue:
     try:
-        text = path.read_text(encoding="utf-8")
+        text = data.decode("utf-8")
     except UnicodeDecodeError as exc:
-        raise MissionValidationInputError(f"JSON input must be valid UTF-8: {path}") from exc
+        raise MissionValidationInputError(f"{label} must be valid UTF-8") from exc
     return parse_json_text(text)
 
 
-def canonical_json_sha256(path: Path) -> str:
-    payload = load_json(path)
+def load_json(path: Path) -> JsonValue:
+    return parse_json_bytes(path.read_bytes(), label=f"JSON input {path}")
+
+
+def canonical_json_sha256_value(payload: JsonValue) -> str:
     canonical = json.dumps(
         payload,
         ensure_ascii=False,
@@ -70,6 +73,10 @@ def canonical_json_sha256(path: Path) -> str:
         separators=(",", ":"),
     )
     return hashlib.sha256(canonical.encode()).hexdigest()
+
+
+def canonical_json_sha256(path: Path) -> str:
+    return canonical_json_sha256_value(load_json(path))
 
 
 def finite_float(value: JsonValue) -> float | None:

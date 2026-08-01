@@ -2,16 +2,16 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from pathlib import Path
-from typing import cast
 
 if __package__:
     from scripts.zone_policy_result_schema import (
         EXPECTED_PUBLIC_REID_CANONICAL_SHA256,
         JsonScalar,
         JsonValue,
-        canonical_json_sha256,
+        MissionValidationInputError,
+        canonical_json_sha256_value,
         finite_float,
-        load_json,
+        parse_json_bytes,
         same_scalar,
         strict_int,
     )
@@ -20,9 +20,10 @@ else:
         EXPECTED_PUBLIC_REID_CANONICAL_SHA256,
         JsonScalar,
         JsonValue,
-        canonical_json_sha256,
+        MissionValidationInputError,
+        canonical_json_sha256_value,
         finite_float,
-        load_json,
+        parse_json_bytes,
         same_scalar,
         strict_int,
     )
@@ -47,11 +48,13 @@ PUBLIC_EVIDENCE_FIELDS = frozenset(
 
 
 def _source_scalar(
-    source: Mapping[str, JsonScalar | dict[str, JsonScalar]],
+    source: Mapping[str, JsonValue],
     key: str,
 ) -> JsonScalar:
     value = source.get(key)
-    return None if isinstance(value, dict) else value
+    if value is None or isinstance(value, (bool, int, float, str)):
+        return value
+    return None
 
 
 def public_reid_evidence_checks(
@@ -73,7 +76,15 @@ def public_reid_evidence_checks(
     if not resolved_path.is_file():
         return True, False, False, False
 
-    source = cast(dict[str, JsonScalar | dict[str, JsonScalar]], load_json(resolved_path))
+    try:
+        source_value = parse_json_bytes(
+            resolved_path.read_bytes(), label=f"public ReID evidence {resolved_path}"
+        )
+    except (OSError, MissionValidationInputError):
+        return True, False, False, False
+    if not isinstance(source_value, dict):
+        return True, False, False, False
+    source = source_value
     test_metrics_value = source.get("testMetrics")
     if not isinstance(test_metrics_value, dict):
         return True, False, False, False
@@ -105,19 +116,19 @@ def public_reid_evidence_checks(
     expected_metrics: dict[str, JsonScalar] = {
         "dataset": "PRID2011 public cross-camera proxy",
         "sealedTestEvaluationCount": sealed_count,
-        "knownQueries": test_metrics.get("known_queries"),
-        "distractorQueries": test_metrics.get("distractor_queries"),
-        "knownRank1": test_metrics.get("known_rank1"),
-        "knownRecallAt5": test_metrics.get("known_recall_at5"),
-        "distractorFalseMatchRate": test_metrics.get("distractor_false_match_rate"),
-        "automaticDecisionAccuracy": test_metrics.get("automatic_decision_accuracy"),
+        "knownQueries": _source_scalar(test_metrics, "known_queries"),
+        "distractorQueries": _source_scalar(test_metrics, "distractor_queries"),
+        "knownRank1": _source_scalar(test_metrics, "known_rank1"),
+        "knownRecallAt5": _source_scalar(test_metrics, "known_recall_at5"),
+        "distractorFalseMatchRate": _source_scalar(test_metrics, "distractor_false_match_rate"),
+        "automaticDecisionAccuracy": _source_scalar(test_metrics, "automatic_decision_accuracy"),
         "projectCctvEvidence": False,
     }
     metrics_match = bool(
         set(evidence) == set(PUBLIC_EVIDENCE_FIELDS)
         and all(same_scalar(evidence.get(key), value) for key, value in expected_metrics.items())
     )
-    canonical_hash = canonical_json_sha256(resolved_path)
+    canonical_hash = canonical_json_sha256_value(source_value)
     hash_matches = bool(
         canonical_hash == EXPECTED_PUBLIC_REID_CANONICAL_SHA256
         and evidence.get("sha256") == EXPECTED_PUBLIC_REID_CANONICAL_SHA256

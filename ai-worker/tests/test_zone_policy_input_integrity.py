@@ -14,6 +14,7 @@ import scripts.zone_policy_paired_evidence as paired_evidence_module
 import scripts.zone_policy_result_schema as result_schema
 from scripts.zone_policy_json import MissionValidationInputError, parse_json_text
 from scripts.zone_policy_paired_evidence import EvidenceSpec, validate_and_recompute
+from scripts.zone_policy_public_evidence import public_reid_evidence_checks
 from scripts.zone_policy_replay_seed import expected_target_state
 from scripts.zone_policy_result_schema import JsonValue
 
@@ -95,7 +96,7 @@ def test_validator_rejects_non_utf8_input_without_traceback(tmp_path: Path) -> N
     )
 
     assert completed.returncode == 2
-    assert "JSON input must be valid UTF-8" in completed.stderr
+    assert "must be valid UTF-8" in completed.stderr
     assert "Traceback" not in completed.stderr
     assert not output_path.exists()
 
@@ -192,6 +193,51 @@ def test_every_sealed_target_is_derived_from_its_cell_seed() -> None:
     )
 
 
+def test_trusted_evidence_is_hashed_and_parsed_from_one_file_snapshot(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    repository = Path(__file__).resolve().parents[1]
+    result = cast(
+        dict[str, JsonValue],
+        json.loads((repository / RESULT_SOURCE).read_text(encoding="utf-8")),
+    )
+    public = cast(dict[str, JsonValue], result["publicReidEvidence"])
+    paired = cast(dict[str, JsonValue], result["pairedOutcomeEvidence"])
+    replay = cast(dict[str, JsonValue], result["topologyReplayEvidence"])
+    points = cast(list[JsonValue], replay["operatingPoints"])
+    watched = {
+        (repository / cast(str, public["artifact"])).resolve(): 0,
+        (repository / cast(str, paired["artifact"])).resolve(): 0,
+    }
+    original_read_bytes = Path.read_bytes
+
+    def counted_read_bytes(path: Path) -> bytes:
+        resolved = path.resolve()
+        if resolved in watched:
+            watched[resolved] += 1
+        return original_read_bytes(path)
+
+    monkeypatch.setattr(Path, "read_bytes", counted_read_bytes)
+
+    assert public_reid_evidence_checks(public) == (True, True, True, True)
+    path_allowed, hash_matches, recomputed = validate_and_recompute(
+        paired,
+        EvidenceSpec(
+            base_seed=cast(int, result["seed"]),
+            episodes_per_cell=cast(int, result["episodesPerCellPerCohort"]),
+            scenarios=tuple(cast(list[str], replay["scenarios"])),
+            operating_points=tuple(
+                cast(str, cast(dict[str, JsonValue], point)["name"]) for point in points
+            ),
+        ),
+    )
+
+    assert path_allowed is True
+    assert hash_matches is True
+    assert recomputed is not None
+    assert set(watched.values()) == {1}
+
+
 def test_run_receipt_matches_the_tracked_replay_artifacts() -> None:
     repository = Path(__file__).resolve().parents[1]
     replay_path = repository / RESULT_SOURCE
@@ -210,6 +256,12 @@ def test_run_receipt_matches_the_tracked_replay_artifacts() -> None:
         == hashlib.sha256(canonical.encode()).hexdigest()
     )
     assert receipt["commandSha256"] == hashlib.sha256(receipt["command"].encode()).hexdigest()
+    command_receipts = {
+        item["sha256"]: item["exactCommandRecorded"] for item in receipt["captureCommandReceipts"]
+    }
+    assert command_receipts[receipt["commandSha256"]] is True
+    assert set(command_receipts.values()) == {False, True}
+    assert all(run["captureCommandSha256"] in command_receipts for run in receipt["runs"])
     assert len({run["captureId"] for run in receipt["runs"]}) == 3
     assert len({run["stdoutSha256"] for run in receipt["runs"]}) == 1
     assert all(run["durationMilliseconds"] > 0 for run in receipt["runs"])

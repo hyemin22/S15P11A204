@@ -76,6 +76,7 @@ test("dashboard experiment summary matches the sealed v3 replay artifact", () =>
     ),
   );
   const replay = artifact.topologyReplayEvidence;
+  const promotion = artifact.promotionDecision;
   const sealed = replay.sealedTestCohort;
 
   assert.equal(policyExperiment.artifact, "experiments/results/zone_policy_risk_replay_large_20260801.json");
@@ -97,7 +98,17 @@ test("dashboard experiment summary matches the sealed v3 replay artifact", () =>
     upper: interval.delta95Upper,
     includesZero: interval.includesZero,
   });
-  assert.equal(policyExperiment.selectionPairedIntervalPassed, false);
-  assert.equal(policyExperiment.sealedTestPairedIntervalPassed, false);
+  assert.equal(
+    policyExperiment.promotionAccepted,
+    promotion.proxyMaterialImprovementOverDeployedConfirmed,
+  );
+  assert.equal(
+    policyExperiment.selectionPairedIntervalPassed,
+    promotion.selectionPairedIntervalPassed,
+  );
+  assert.equal(
+    policyExperiment.sealedTestPairedIntervalPassed,
+    promotion.sealedTestPairedIntervalPassed,
+  );
   assert.equal(policyExperiment.projectCctvEvidence, replay.projectCctvEvidence);
 });

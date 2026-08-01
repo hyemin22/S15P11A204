@@ -92,8 +92,8 @@ def write_paired_records(path: Path, records: list[dict[str, JsonValue]]) -> str
     return hashlib.sha256(compressed).hexdigest()
 
 
-def _read_records(path: Path) -> list[dict[str, JsonValue]]:
-    text = zlib.decompress(path.read_bytes()).decode()
+def _read_records(compressed: bytes) -> list[dict[str, JsonValue]]:
+    text = zlib.decompress(compressed).decode()
     records: list[dict[str, JsonValue]] = []
     for line_number, line in enumerate(text.splitlines(), start=1):
         record = parse_json_text(line)
@@ -198,7 +198,11 @@ def validate_and_recompute(
         return False, False, None
     if not path.is_file() or evidence.get("format") != "jsonl-zlib-v1":
         return True, False, None
-    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    try:
+        compressed = path.read_bytes()
+    except OSError:
+        return True, False, None
+    digest = hashlib.sha256(compressed).hexdigest()
     hash_matches = bool(
         digest == EXPECTED_PAIRED_EVIDENCE_SHA256
         and evidence.get("sha256") == EXPECTED_PAIRED_EVIDENCE_SHA256
@@ -206,7 +210,7 @@ def validate_and_recompute(
     if not hash_matches:
         return True, False, None
     try:
-        records = _read_records(path)
+        records = _read_records(compressed)
     except (
         OSError,
         UnicodeDecodeError,

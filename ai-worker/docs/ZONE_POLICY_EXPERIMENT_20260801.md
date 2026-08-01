@@ -187,6 +187,9 @@ SHA-256 `20566f5d3b1c7b438a2b8c026aa36efb5b5be36f3baa528b2dd2f20e64afe0e2`,
 437.492초, 436.614초였다.
 명령, 환경, 실행별 출력 digest와 산출물 digest는
 [`zone_policy_replay_run_receipts_20260801.json`](../experiments/results/evidence/zone_policy_replay_run_receipts_20260801.json)에 기록했다. 이 receipt는 저장소에 보존한 로컬 실행 기록이며 보호된 CI의 독립 서명은 아니다.
+첫 두 실행은 당시 캡처 명령의 SHA-256만 보존했고, 세 번째 실행은 정확한 명령 문자열과
+그 문자열의 SHA-256을 함께 보존했다. 따라서 세 실행의 산출물 재현성은 검증하지만 첫
+두 실행의 명령 원문까지 소급 증명한다고 해석하지 않는다.
 
 선정 후보 `hybrid_eig_0_25`의 sealed 해결률은 61.450%, Top-1은 79.400%, 오탐 구역
 활성화율은 0.967%였다. 기존 런타임은 각각 61.433%, 79.283%, 0.933%였다. 해결률
