@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 # pyright: reportPrivateUsage=false
+import json
 import random
+from pathlib import Path
 
 import pytest
 
@@ -178,3 +180,49 @@ def test_paired_promotion_gate_requires_all_confidence_interval_bounds() -> None
     comparison["resolvedWithinBudgetRate"]["delta95Lower"] = 0.0
 
     assert benchmark._passes_paired_promotion_gate(comparison) is False
+
+
+def test_promotion_gate_uses_unrounded_false_activation_and_top1_bounds() -> None:
+    comparison = {
+        "resolvedWithinBudgetRate": benchmark._difference_interval([0.001] * 4),
+        "falseZoneActivationRate": benchmark._difference_interval([0.0000001] * 4),
+        "finalTop1Accuracy": benchmark._difference_interval([0.0] * 4),
+    }
+
+    assert benchmark._passes_paired_promotion_gate(comparison) is False
+
+    comparison["falseZoneActivationRate"] = benchmark._difference_interval([0.0] * 4)
+    comparison["finalTop1Accuracy"] = benchmark._difference_interval([-0.0000001] * 4)
+
+    assert benchmark._passes_paired_promotion_gate(comparison) is False
+
+
+def test_promotion_gate_rejects_boolean_confidence_bound() -> None:
+    comparison = {
+        "resolvedWithinBudgetRate": {
+            "delta95Lower": True,
+        },
+        "falseZoneActivationRate": {
+            "delta95Upper": 0.0,
+        },
+        "finalTop1Accuracy": {
+            "delta95Lower": 0.0,
+        },
+    }
+
+    assert benchmark._passes_paired_promotion_gate(comparison) is False
+
+
+def test_public_evidence_hash_is_stable_across_json_line_endings(
+    tmp_path: Path,
+) -> None:
+    payload = {"status": "passed", "metrics": {"rank1": 0.85}}
+    serialized = json.dumps(payload, indent=2, sort_keys=True)
+    lf_path = tmp_path / "lf.json"
+    crlf_path = tmp_path / "crlf.json"
+    lf_path.write_bytes((serialized + "\n").encode())
+    crlf_path.write_bytes((serialized.replace("\n", "\r\n") + "\r\n").encode())
+
+    assert benchmark._canonical_json_sha256(lf_path) == (
+        benchmark._canonical_json_sha256(crlf_path)
+    )

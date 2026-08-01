@@ -1,8 +1,12 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
+import math
+from collections.abc import Mapping
 from pathlib import Path
+from typing import TypeAlias, cast
 
 RUNTIME_POLICY_IDS = {
     "static_representative": "static_representative",
@@ -19,16 +23,109 @@ RUNTIME_POLICY_IDS = {
     "expected_resolution_0_55": "lr_hmm_expected_resolution_0_55",
 }
 IMPLEMENTED_RUNTIME_POLICIES = frozenset({"deployed_runtime"})
+REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
+PUBLIC_EVIDENCE_ROOT = (
+    REPOSITORY_ROOT / "experiments" / "results" / "evidence"
+).resolve()
+JsonScalar: TypeAlias = bool | int | float | str | None
+
+
+def _finite_float(value: bool | float) -> float | None:
+    if isinstance(value, bool):
+        return None
+    numeric = float(value)
+    return numeric if math.isfinite(numeric) else None
 
 
 def _passes_paired_promotion_gate(
-    comparison: dict[str, dict[str, bool | float]],
+    comparison: Mapping[str, Mapping[str, bool | float]],
 ) -> bool:
-    return bool(
-        comparison["resolvedWithinBudgetRate"]["delta95Lower"] > 0
-        and comparison["falseZoneActivationRate"]["delta95Upper"] <= 0
-        and comparison["finalTop1Accuracy"]["delta95Lower"] >= 0
+    resolved_lower = _finite_float(
+        comparison["resolvedWithinBudgetRate"]["delta95Lower"]
     )
+    false_activation_upper = _finite_float(
+        comparison["falseZoneActivationRate"]["delta95Upper"]
+    )
+    top1_lower = _finite_float(comparison["finalTop1Accuracy"]["delta95Lower"])
+    return bool(
+        resolved_lower is not None
+        and false_activation_upper is not None
+        and top1_lower is not None
+        and resolved_lower > 0
+        and false_activation_upper <= 0
+        and top1_lower >= 0
+    )
+
+
+def _canonical_json_sha256(path: Path) -> str:
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    canonical = json.dumps(
+        payload,
+        ensure_ascii=False,
+        sort_keys=True,
+        separators=(",", ":"),
+    )
+    return hashlib.sha256(canonical.encode()).hexdigest()
+
+
+def _source_scalar(
+    source: Mapping[str, JsonScalar | dict[str, JsonScalar]],
+    key: str,
+) -> JsonScalar:
+    value = source.get(key)
+    return None if isinstance(value, dict) else value
+
+
+def _public_reid_evidence_checks(
+    evidence: Mapping[str, JsonScalar],
+) -> tuple[bool, bool, bool, bool]:
+    artifact = evidence.get("artifact")
+    if not isinstance(artifact, str):
+        return False, False, False, False
+    supplied_path = Path(artifact)
+    resolved_path = (
+        supplied_path.resolve()
+        if supplied_path.is_absolute()
+        else (REPOSITORY_ROOT / supplied_path).resolve()
+    )
+    try:
+        resolved_path.relative_to(PUBLIC_EVIDENCE_ROOT)
+    except ValueError:
+        return False, False, False, False
+    if not resolved_path.is_file():
+        return True, False, False, False
+
+    source = cast(
+        dict[str, JsonScalar | dict[str, JsonScalar]],
+        json.loads(resolved_path.read_text(encoding="utf-8")),
+    )
+    test_metrics_value = source.get("testMetrics")
+    if not isinstance(test_metrics_value, dict):
+        return True, False, False, False
+    test_metrics = test_metrics_value
+
+    source_valid = bool(
+        _source_scalar(source, "schemaVersion")
+        == "prid2011-solider-open-set-v3-summary"
+        and _source_scalar(source, "status") == "valid"
+        and _source_scalar(source, "cacheMetadataValidated") is True
+    )
+    expected_metrics: dict[str, JsonScalar] = {
+        "dataset": "PRID2011 public cross-camera proxy",
+        "sealedTestEvaluationCount": _source_scalar(
+            source, "sealedTestEvaluationCount"
+        ),
+        "knownQueries": test_metrics.get("known_queries"),
+        "distractorQueries": test_metrics.get("distractor_queries"),
+        "knownRank1": test_metrics.get("known_rank1"),
+        "knownRecallAt5": test_metrics.get("known_recall_at5"),
+        "distractorFalseMatchRate": test_metrics.get("distractor_false_match_rate"),
+        "automaticDecisionAccuracy": test_metrics.get("automatic_decision_accuracy"),
+        "projectCctvEvidence": False,
+    }
+    metrics_match = all(evidence.get(key) == value for key, value in expected_metrics.items())
+    hash_matches = evidence.get("sha256") == _canonical_json_sha256(resolved_path)
+    return True, source_valid, hash_matches, metrics_match
 
 
 def main() -> None:
@@ -37,6 +134,13 @@ def main() -> None:
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     result = json.loads(args.result.read_text(encoding="utf-8"))
+    public_evidence = cast(dict[str, JsonScalar], result["publicReidEvidence"])
+    (
+        public_evidence_path_allowed,
+        public_evidence_source_valid,
+        public_evidence_hash_matches,
+        public_evidence_metrics_match,
+    ) = _public_reid_evidence_checks(public_evidence)
     replay = result["topologyReplayEvidence"]
     selection_aggregate = replay["selectionCohort"]["aggregateByPolicy"]
     sealed_aggregate = replay["sealedTestCohort"]["aggregateByPolicy"]
@@ -73,6 +177,10 @@ def main() -> None:
     safety = result["runtimeSafetyContract"]
     checks = {
         "result_valid": result["status"] == "valid",
+        "public_reid_evidence_path_allowed": public_evidence_path_allowed,
+        "public_reid_evidence_source_valid": public_evidence_source_valid,
+        "public_reid_evidence_hash_matches": public_evidence_hash_matches,
+        "public_reid_evidence_metrics_match": public_evidence_metrics_match,
         "selected_policy_exists_in_both_cohorts": (
             selected_name in selection_aggregate and selected_name in sealed_aggregate
         ),

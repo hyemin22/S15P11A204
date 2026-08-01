@@ -168,8 +168,15 @@ class AggregateMetrics:
     p95_scans_to_resolution: float
 
 
-def _sha256(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+def _canonical_json_sha256(path: Path) -> str:
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    canonical = json.dumps(
+        payload,
+        ensure_ascii=False,
+        sort_keys=True,
+        separators=(",", ":"),
+    )
+    return hashlib.sha256(canonical.encode()).hexdigest()
 
 
 def _operating_hash(point: OperatingPoint) -> str:
@@ -688,9 +695,9 @@ def _difference_interval(values: list[float]) -> dict[str, bool | float]:
     lower = mean - radius
     upper = mean + radius
     return {
-        "delta": round(mean, 6),
-        "delta95Lower": round(lower, 6),
-        "delta95Upper": round(upper, 6),
+        "delta": mean,
+        "delta95Lower": lower,
+        "delta95Upper": upper,
         "includesZero": lower <= 0.0 <= upper,
     }
 
@@ -727,13 +734,30 @@ def _paired_comparison(
 
 
 def _passes_paired_promotion_gate(
-    comparison: dict[str, dict[str, bool | float]],
+    comparison: Mapping[str, Mapping[str, bool | float]],
 ) -> bool:
-    return bool(
-        comparison["resolvedWithinBudgetRate"]["delta95Lower"] > 0
-        and comparison["falseZoneActivationRate"]["delta95Upper"] <= 0
-        and comparison["finalTop1Accuracy"]["delta95Lower"] >= 0
+    resolved_lower = _finite_float(
+        comparison["resolvedWithinBudgetRate"]["delta95Lower"]
     )
+    false_activation_upper = _finite_float(
+        comparison["falseZoneActivationRate"]["delta95Upper"]
+    )
+    top1_lower = _finite_float(comparison["finalTop1Accuracy"]["delta95Lower"])
+    return bool(
+        resolved_lower is not None
+        and false_activation_upper is not None
+        and top1_lower is not None
+        and resolved_lower > 0
+        and false_activation_upper <= 0
+        and top1_lower >= 0
+    )
+
+
+def _finite_float(value: bool | float) -> float | None:
+    if isinstance(value, bool):
+        return None
+    numeric = float(value)
+    return numeric if math.isfinite(numeric) else None
 
 
 def _public_reid_evidence(path: Path) -> dict[str, str | int | float | bool]:
@@ -741,7 +765,7 @@ def _public_reid_evidence(path: Path) -> dict[str, str | int | float | bool]:
     test = payload["testMetrics"]
     return {
         "artifact": path.as_posix(),
-        "sha256": _sha256(path),
+        "sha256": _canonical_json_sha256(path),
         "dataset": "PRID2011 public cross-camera proxy",
         "sealedTestEvaluationCount": payload["sealedTestEvaluationCount"],
         "knownQueries": test["known_queries"],

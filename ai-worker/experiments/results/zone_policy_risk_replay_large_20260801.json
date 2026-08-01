@@ -20,7 +20,7 @@
     "knownRecallAt5": 0.95,
     "projectCctvEvidence": false,
     "sealedTestEvaluationCount": 1,
-    "sha256": "2ae983f7d3d124c87f48063c6f00fd313e96e14d8db1f4d04f0d3bb28e342c6c"
+    "sha256": "1b898f6d4a9bc6fe185e0e38c7cb971a5293df0e997f3b5738681f37b07df152"
   },
   "runtimeEvidence": {
     "execution": "cpu-deterministic-policy-replay",
@@ -1332,286 +1332,286 @@
         "expected_bayes_accuracy": {
           "falseZoneActivationRate": {
             "delta": 0.0005,
-            "delta95Lower": -0.00048,
+            "delta95Lower": -0.00047999999999999996,
             "delta95Upper": 0.00148,
             "includesZero": true
           },
           "finalTop1Accuracy": {
-            "delta": -0.001333,
-            "delta95Lower": -0.005199,
-            "delta95Upper": 0.002532,
+            "delta": -0.0013333333333333333,
+            "delta95Lower": -0.00519868033650733,
+            "delta95Upper": 0.0025320136698406635,
             "includesZero": true
           },
           "meanScansToResolution": {
             "delta": 0.07,
-            "delta95Lower": 0.052779,
-            "delta95Upper": 0.087221,
+            "delta95Lower": 0.052779171927965225,
+            "delta95Upper": 0.0872208280720348,
             "includesZero": false
           },
           "resolvedWithinBudgetRate": {
             "delta": -0.0135,
-            "delta95Lower": -0.016925,
-            "delta95Upper": -0.010075,
+            "delta95Lower": -0.016924937921572854,
+            "delta95Upper": -0.010075062078427148,
             "includesZero": false
           }
         },
         "expected_detection": {
           "falseZoneActivationRate": {
             "delta": 0.0005,
-            "delta95Lower": -0.000364,
-            "delta95Upper": 0.001364,
+            "delta95Lower": -0.0003642581798733664,
+            "delta95Upper": 0.0013642581798733663,
             "includesZero": true
           },
           "finalTop1Accuracy": {
-            "delta": -0.000833,
-            "delta95Lower": -0.003984,
-            "delta95Upper": 0.002317,
+            "delta": -0.0008333333333333334,
+            "delta95Lower": -0.003983784559352387,
+            "delta95Upper": 0.00231711789268572,
             "includesZero": true
           },
           "meanScansToResolution": {
             "delta": -0.0045,
-            "delta95Lower": -0.014918,
-            "delta95Upper": 0.005918,
+            "delta95Lower": -0.01491778877627899,
+            "delta95Upper": 0.005917788776278992,
             "includesZero": true
           },
           "resolvedWithinBudgetRate": {
-            "delta": 0.000167,
-            "delta95Lower": -0.001652,
-            "delta95Upper": 0.001986,
+            "delta": 0.00016666666666666666,
+            "delta95Lower": -0.0016522830547222311,
+            "delta95Upper": 0.0019856163880555646,
             "includesZero": true
           }
         },
         "expected_resolution_0_55": {
           "falseZoneActivationRate": {
-            "delta": -0.000333,
-            "delta95Lower": -0.001366,
-            "delta95Upper": 0.0007,
+            "delta": -0.0003333333333333333,
+            "delta95Lower": -0.0013663956935083483,
+            "delta95Upper": 0.0006997290268416817,
             "includesZero": true
           },
           "finalTop1Accuracy": {
             "delta": -0.0035,
-            "delta95Lower": -0.007487,
-            "delta95Upper": 0.000487,
+            "delta95Lower": -0.0074868234743704805,
+            "delta95Upper": 0.0004868234743704808,
             "includesZero": true
           },
           "meanScansToResolution": {
             "delta": 0.009,
-            "delta95Lower": -0.006673,
-            "delta95Upper": 0.024673,
+            "delta95Lower": -0.006672844536131704,
+            "delta95Upper": 0.0246728445361317,
             "includesZero": true
           },
           "resolvedWithinBudgetRate": {
             "delta": -0.004,
-            "delta95Lower": -0.00692,
-            "delta95Upper": -0.00108,
+            "delta95Lower": -0.006920285254311637,
+            "delta95Upper": -0.0010797147456883633,
             "includesZero": false
           }
         },
         "hybrid_eig_0_25": {
           "falseZoneActivationRate": {
-            "delta": 0.000333,
-            "delta95Lower": -0.000129,
-            "delta95Upper": 0.000795,
+            "delta": 0.0003333333333333333,
+            "delta95Lower": -0.00012860459098385082,
+            "delta95Upper": 0.0007952712576505174,
             "includesZero": true
           },
           "finalTop1Accuracy": {
-            "delta": 0.001167,
-            "delta95Lower": -0.000925,
-            "delta95Upper": 0.003258,
+            "delta": 0.0011666666666666668,
+            "delta95Lower": -0.0009249865671071683,
+            "delta95Upper": 0.0032583199004405016,
             "includesZero": true
           },
           "meanScansToResolution": {
             "delta": -0.0005,
-            "delta95Lower": -0.005062,
-            "delta95Upper": 0.004062,
+            "delta95Lower": -0.005062014386490222,
+            "delta95Upper": 0.004062014386490221,
             "includesZero": true
           },
           "resolvedWithinBudgetRate": {
-            "delta": 0.000167,
-            "delta95Lower": -0.000698,
-            "delta95Upper": 0.001031,
+            "delta": 0.00016666666666666666,
+            "delta95Lower": -0.0006976738372304022,
+            "delta95Upper": 0.0010310071705637355,
             "includesZero": true
           }
         },
         "hybrid_eig_0_50": {
           "falseZoneActivationRate": {
-            "delta": 0.000167,
-            "delta95Lower": -0.000399,
-            "delta95Upper": 0.000733,
+            "delta": 0.00016666666666666666,
+            "delta95Lower": -0.000399168035020219,
+            "delta95Upper": 0.0007325013683535523,
             "includesZero": true
           },
           "finalTop1Accuracy": {
-            "delta": 0.001167,
-            "delta95Lower": -0.001773,
-            "delta95Upper": 0.004107,
+            "delta": 0.0011666666666666668,
+            "delta95Lower": -0.0017734301379974343,
+            "delta95Upper": 0.004106763471330768,
             "includesZero": true
           },
           "meanScansToResolution": {
-            "delta": -0.001833,
-            "delta95Lower": -0.009204,
-            "delta95Upper": 0.005537,
+            "delta": -0.0018333333333333333,
+            "delta95Lower": -0.009203737484918763,
+            "delta95Upper": 0.005537070818252097,
             "includesZero": true
           },
           "resolvedWithinBudgetRate": {
             "delta": 0.0,
-            "delta95Lower": -0.001532,
-            "delta95Upper": 0.001532,
+            "delta95Lower": -0.0015323301810451083,
+            "delta95Upper": 0.0015323301810451083,
             "includesZero": true
           }
         },
         "hybrid_eig_0_75": {
           "falseZoneActivationRate": {
-            "delta": 0.000333,
+            "delta": 0.0003333333333333333,
             "delta95Lower": -0.00032,
-            "delta95Upper": 0.000987,
+            "delta95Upper": 0.0009866666666666667,
             "includesZero": true
           },
           "finalTop1Accuracy": {
-            "delta": -0.000667,
-            "delta95Lower": -0.004124,
-            "delta95Upper": 0.002791,
+            "delta": -0.0006666666666666666,
+            "delta95Lower": -0.004124028682254942,
+            "delta95Upper": 0.0027906953489216088,
             "includesZero": true
           },
           "meanScansToResolution": {
-            "delta": 0.000333,
-            "delta95Lower": -0.009715,
-            "delta95Upper": 0.010381,
+            "delta": 0.0003333333333333333,
+            "delta95Lower": -0.009714824087223685,
+            "delta95Upper": 0.010381490753890351,
             "includesZero": true
           },
           "resolvedWithinBudgetRate": {
             "delta": -0.0005,
-            "delta95Lower": -0.002433,
-            "delta95Upper": 0.001433,
+            "delta95Lower": -0.002432705714997937,
+            "delta95Upper": 0.0014327057149979368,
             "includesZero": true
           }
         },
         "pure_information_gain": {
           "falseZoneActivationRate": {
             "delta": 0.0005,
-            "delta95Lower": -0.000364,
-            "delta95Upper": 0.001364,
+            "delta95Lower": -0.0003642581798733664,
+            "delta95Upper": 0.0013642581798733663,
             "includesZero": true
           },
           "finalTop1Accuracy": {
             "delta": -0.0035,
-            "delta95Lower": -0.007323,
-            "delta95Upper": 0.000323,
+            "delta95Lower": -0.007322828092480705,
+            "delta95Upper": 0.0003228280924807052,
             "includesZero": true
           },
           "meanScansToResolution": {
             "delta": 0.0035,
-            "delta95Lower": -0.007181,
-            "delta95Upper": 0.014181,
+            "delta95Lower": -0.007181074324987184,
+            "delta95Upper": 0.014181074324987183,
             "includesZero": true
           },
           "resolvedWithinBudgetRate": {
             "delta": -0.001,
-            "delta95Lower": -0.003066,
-            "delta95Upper": 0.001066,
+            "delta95Lower": -0.003066038624286572,
+            "delta95Upper": 0.0010660386242865721,
             "includesZero": true
           }
         },
         "risk_adjusted_detection_0_5": {
           "falseZoneActivationRate": {
-            "delta": 0.000333,
-            "delta95Lower": -0.000591,
-            "delta95Upper": 0.001257,
+            "delta": 0.0003333333333333333,
+            "delta95Lower": -0.0005906580310680858,
+            "delta95Upper": 0.0012573246977347526,
             "includesZero": true
           },
           "finalTop1Accuracy": {
-            "delta": -0.001667,
-            "delta95Lower": -0.004867,
-            "delta95Upper": 0.001534,
+            "delta": -0.0016666666666666668,
+            "delta95Lower": -0.0048673221486058215,
+            "delta95Upper": 0.0015339888152724878,
             "includesZero": true
           },
           "meanScansToResolution": {
-            "delta": -0.003667,
-            "delta95Lower": -0.014393,
-            "delta95Upper": 0.007059,
+            "delta": -0.0036666666666666666,
+            "delta95Lower": -0.014392576601903148,
+            "delta95Upper": 0.007059243268569814,
             "includesZero": true
           },
           "resolvedWithinBudgetRate": {
             "delta": 0.0,
-            "delta95Lower": -0.001789,
-            "delta95Upper": 0.001789,
+            "delta95Lower": -0.0017893761420756781,
+            "delta95Upper": 0.0017893761420756781,
             "includesZero": true
           }
         },
         "risk_adjusted_detection_1_0": {
           "falseZoneActivationRate": {
-            "delta": 0.000333,
-            "delta95Lower": -0.000591,
-            "delta95Upper": 0.001257,
+            "delta": 0.0003333333333333333,
+            "delta95Lower": -0.0005906580310680858,
+            "delta95Upper": 0.0012573246977347526,
             "includesZero": true
           },
           "finalTop1Accuracy": {
-            "delta": -0.003667,
-            "delta95Lower": -0.007667,
-            "delta95Upper": 0.000333,
+            "delta": -0.0036666666666666666,
+            "delta95Lower": -0.0076667573437148515,
+            "delta95Upper": 0.00033342401038151783,
             "includesZero": true
           },
           "meanScansToResolution": {
-            "delta": -0.004167,
-            "delta95Lower": -0.014798,
-            "delta95Upper": 0.006464,
+            "delta": -0.004166666666666667,
+            "delta95Lower": -0.01479750796562853,
+            "delta95Upper": 0.006464174632295198,
             "includesZero": true
           },
           "resolvedWithinBudgetRate": {
-            "delta": 0.000333,
-            "delta95Lower": -0.001456,
-            "delta95Upper": 0.002123,
+            "delta": 0.0003333333333333333,
+            "delta95Lower": -0.0014560229266747545,
+            "delta95Upper": 0.0021226895933414212,
             "includesZero": true
           }
         },
         "risk_adjusted_detection_2_0": {
           "falseZoneActivationRate": {
-            "delta": 0.000333,
-            "delta95Lower": -0.000591,
-            "delta95Upper": 0.001257,
+            "delta": 0.0003333333333333333,
+            "delta95Lower": -0.0005906580310680858,
+            "delta95Upper": 0.0012573246977347526,
             "includesZero": true
           },
           "finalTop1Accuracy": {
-            "delta": -0.006333,
-            "delta95Lower": -0.010881,
-            "delta95Upper": -0.001786,
+            "delta": -0.006333333333333333,
+            "delta95Lower": -0.010880829388110018,
+            "delta95Upper": -0.0017858372785566484,
             "includesZero": false
           },
           "meanScansToResolution": {
-            "delta": 0.002167,
-            "delta95Lower": -0.010217,
-            "delta95Upper": 0.014551,
+            "delta": 0.0021666666666666666,
+            "delta95Lower": -0.010217453085689998,
+            "delta95Upper": 0.01455078641902333,
             "includesZero": true
           },
           "resolvedWithinBudgetRate": {
-            "delta": -0.000333,
-            "delta95Lower": -0.002238,
-            "delta95Upper": 0.001572,
+            "delta": -0.0003333333333333333,
+            "delta95Lower": -0.0022382510276902534,
+            "delta95Upper": 0.0015715843610235867,
             "includesZero": true
           }
         },
         "static_representative": {
           "falseZoneActivationRate": {
-            "delta": -0.000667,
-            "delta95Lower": -0.002332,
-            "delta95Upper": 0.000999,
+            "delta": -0.0006666666666666666,
+            "delta95Lower": -0.002332399769653954,
+            "delta95Upper": 0.0009990664363206205,
             "includesZero": true
           },
           "finalTop1Accuracy": {
-            "delta": -0.014333,
-            "delta95Lower": -0.019403,
-            "delta95Upper": -0.009264,
+            "delta": -0.014333333333333333,
+            "delta95Lower": -0.019402537655973134,
+            "delta95Upper": -0.009264129010693534,
             "includesZero": false
           },
           "meanScansToResolution": {
-            "delta": 0.105833,
-            "delta95Lower": 0.085679,
-            "delta95Upper": 0.125987,
+            "delta": 0.10583333333333333,
+            "delta95Lower": 0.08567921712587534,
+            "delta95Upper": 0.12598744954079133,
             "includesZero": false
           },
           "resolvedWithinBudgetRate": {
-            "delta": -0.017167,
-            "delta95Lower": -0.020881,
-            "delta95Upper": -0.013453,
+            "delta": -0.017166666666666667,
+            "delta95Lower": -0.020880528715955266,
+            "delta95Upper": -0.013452804617378068,
             "includesZero": false
           }
         }
@@ -1721,52 +1721,52 @@
         "expected_bayes_accuracy": {
           "falseZoneActivationRate": {
             "delta": 0.0,
-            "delta95Lower": -0.000653,
-            "delta95Upper": 0.000653,
+            "delta95Lower": -0.0006533877845842787,
+            "delta95Upper": 0.0006533877845842787,
             "includesZero": true
           },
           "finalTop1Accuracy": {
             "delta": 0.0,
-            "delta95Lower": -0.004001,
-            "delta95Upper": 0.004001,
+            "delta95Lower": -0.004001166690997538,
+            "delta95Upper": 0.004001166690997538,
             "includesZero": true
           },
           "meanScansToResolution": {
-            "delta": 0.067833,
-            "delta95Lower": 0.050224,
-            "delta95Upper": 0.085443,
+            "delta": 0.06783333333333333,
+            "delta95Lower": 0.05022398149138496,
+            "delta95Upper": 0.0854426851752817,
             "includesZero": false
           },
           "resolvedWithinBudgetRate": {
-            "delta": -0.013667,
-            "delta95Lower": -0.017012,
-            "delta95Upper": -0.010321,
+            "delta": -0.013666666666666667,
+            "delta95Lower": -0.017012358792653892,
+            "delta95Upper": -0.010320974540679444,
             "includesZero": false
           }
         },
         "expected_detection": {
           "falseZoneActivationRate": {
-            "delta": 0.000167,
-            "delta95Lower": -0.000399,
-            "delta95Upper": 0.000733,
+            "delta": 0.00016666666666666666,
+            "delta95Lower": -0.000399168035020219,
+            "delta95Upper": 0.0007325013683535523,
             "includesZero": true
           },
           "finalTop1Accuracy": {
-            "delta": 0.001333,
-            "delta95Lower": -0.002062,
-            "delta95Upper": 0.004728,
+            "delta": 0.0013333333333333333,
+            "delta95Lower": -0.0020616015229775473,
+            "delta95Upper": 0.004728268189644213,
             "includesZero": true
           },
           "meanScansToResolution": {
-            "delta": -0.006667,
-            "delta95Lower": -0.016735,
-            "delta95Upper": 0.003401,
+            "delta": -0.006666666666666667,
+            "delta95Lower": -0.016734635342528528,
+            "delta95Upper": 0.0034013020091951925,
             "includesZero": true
           },
           "resolvedWithinBudgetRate": {
-            "delta": -0.000167,
-            "delta95Lower": -0.001926,
-            "delta95Upper": 0.001593,
+            "delta": -0.00016666666666666666,
+            "delta95Lower": -0.0019259620626757546,
+            "delta95Upper": 0.001592628729342421,
             "includesZero": true
           }
         },
@@ -1774,25 +1774,25 @@
           "falseZoneActivationRate": {
             "delta": -0.0005,
             "delta95Lower": -0.00148,
-            "delta95Upper": 0.00048,
+            "delta95Upper": 0.00047999999999999996,
             "includesZero": true
           },
           "finalTop1Accuracy": {
-            "delta": -0.000333,
-            "delta95Lower": -0.004414,
-            "delta95Upper": 0.003747,
+            "delta": -0.0003333333333333333,
+            "delta95Lower": -0.00441373002141583,
+            "delta95Upper": 0.0037470633547491638,
             "includesZero": true
           },
           "meanScansToResolution": {
-            "delta": 0.000167,
-            "delta95Lower": -0.016119,
-            "delta95Upper": 0.016452,
+            "delta": 0.00016666666666666666,
+            "delta95Lower": -0.016118949590491215,
+            "delta95Upper": 0.016452282923824547,
             "includesZero": true
           },
           "resolvedWithinBudgetRate": {
             "delta": -0.0045,
-            "delta95Lower": -0.007474,
-            "delta95Upper": -0.001526,
+            "delta95Lower": -0.007474143755335607,
+            "delta95Upper": -0.0015258562446643924,
             "includesZero": false
           }
         },
@@ -1805,202 +1805,202 @@
           },
           "finalTop1Accuracy": {
             "delta": -0.0015,
-            "delta95Lower": -0.003432,
-            "delta95Upper": 0.000432,
+            "delta95Lower": -0.003432374351411898,
+            "delta95Upper": 0.0004323743514118982,
             "includesZero": true
           },
           "meanScansToResolution": {
             "delta": -0.0025,
-            "delta95Lower": -0.007131,
-            "delta95Upper": 0.002131,
+            "delta95Lower": -0.007131253223236265,
+            "delta95Upper": 0.0021312532232362646,
             "includesZero": true
           },
           "resolvedWithinBudgetRate": {
-            "delta": 0.000167,
-            "delta95Lower": -0.000698,
-            "delta95Upper": 0.001031,
+            "delta": 0.00016666666666666666,
+            "delta95Lower": -0.0006976738372304022,
+            "delta95Upper": 0.0010310071705637355,
             "includesZero": true
           }
         },
         "hybrid_eig_0_50": {
           "falseZoneActivationRate": {
-            "delta": 0.000167,
+            "delta": 0.00016666666666666666,
             "delta95Lower": -0.00016,
-            "delta95Upper": 0.000493,
+            "delta95Upper": 0.0004933333333333334,
             "includesZero": true
           },
           "finalTop1Accuracy": {
             "delta": -0.0005,
-            "delta95Lower": -0.003404,
-            "delta95Upper": 0.002404,
+            "delta95Lower": -0.0034036912625603224,
+            "delta95Upper": 0.0024036912625603223,
             "includesZero": true
           },
           "meanScansToResolution": {
             "delta": -0.0055,
-            "delta95Lower": -0.013601,
-            "delta95Upper": 0.002601,
+            "delta95Lower": -0.013600549472121736,
+            "delta95Upper": 0.0026005494721217364,
             "includesZero": true
           },
           "resolvedWithinBudgetRate": {
-            "delta": -0.000333,
-            "delta95Lower": -0.001794,
-            "delta95Upper": 0.001128,
+            "delta": -0.0003333333333333333,
+            "delta95Lower": -0.0017943284848038136,
+            "delta95Upper": 0.001127661818137147,
             "includesZero": true
           }
         },
         "hybrid_eig_0_75": {
           "falseZoneActivationRate": {
             "delta": 0.0,
-            "delta95Lower": -0.000462,
-            "delta95Upper": 0.000462,
+            "delta95Lower": -0.00046201493322399863,
+            "delta95Upper": 0.00046201493322399863,
             "includesZero": true
           },
           "finalTop1Accuracy": {
             "delta": -0.0005,
-            "delta95Lower": -0.004034,
-            "delta95Upper": 0.003034,
+            "delta95Lower": -0.004033712087902281,
+            "delta95Upper": 0.0030337120879022805,
             "includesZero": true
           },
           "meanScansToResolution": {
-            "delta": -0.003333,
-            "delta95Lower": -0.012608,
-            "delta95Upper": 0.005941,
+            "delta": -0.0033333333333333335,
+            "delta95Lower": -0.012607834804809068,
+            "delta95Upper": 0.0059411681381424004,
             "includesZero": true
           },
           "resolvedWithinBudgetRate": {
-            "delta": -0.000333,
-            "delta95Lower": -0.001934,
-            "delta95Upper": 0.001267,
+            "delta": -0.0003333333333333333,
+            "delta95Lower": -0.0019337777808741414,
+            "delta95Upper": 0.0012671111142074749,
             "includesZero": true
           }
         },
         "pure_information_gain": {
           "falseZoneActivationRate": {
-            "delta": 0.000167,
-            "delta95Lower": -0.000399,
-            "delta95Upper": 0.000733,
+            "delta": 0.00016666666666666666,
+            "delta95Lower": -0.000399168035020219,
+            "delta95Upper": 0.0007325013683535523,
             "includesZero": true
           },
           "finalTop1Accuracy": {
-            "delta": -0.002667,
-            "delta95Lower": -0.006362,
-            "delta95Upper": 0.001029,
+            "delta": -0.0026666666666666666,
+            "delta95Lower": -0.006362170061204139,
+            "delta95Upper": 0.0010288367278708066,
             "includesZero": true
           },
           "meanScansToResolution": {
             "delta": 0.001,
-            "delta95Lower": -0.009175,
-            "delta95Upper": 0.011175,
+            "delta95Lower": -0.009174791983611395,
+            "delta95Upper": 0.011174791983611394,
             "includesZero": true
           },
           "resolvedWithinBudgetRate": {
             "delta": -0.001,
-            "delta95Lower": -0.002789,
-            "delta95Upper": 0.000789,
+            "delta95Lower": -0.002789197195513695,
+            "delta95Upper": 0.000789197195513695,
             "includesZero": true
           }
         },
         "risk_adjusted_detection_0_5": {
           "falseZoneActivationRate": {
             "delta": 0.0,
-            "delta95Lower": -0.0008,
-            "delta95Upper": 0.0008,
+            "delta95Lower": -0.0008002333381995078,
+            "delta95Upper": 0.0008002333381995078,
             "includesZero": true
           },
           "finalTop1Accuracy": {
-            "delta": 0.000667,
-            "delta95Lower": -0.002665,
-            "delta95Upper": 0.003998,
+            "delta": 0.0006666666666666666,
+            "delta95Lower": -0.0026649276833022365,
+            "delta95Upper": 0.00399826101663557,
             "includesZero": true
           },
           "meanScansToResolution": {
             "delta": -0.006,
-            "delta95Lower": -0.016047,
-            "delta95Upper": 0.004047,
+            "delta95Lower": -0.01604701374830622,
+            "delta95Upper": 0.004047013748306221,
             "includesZero": true
           },
           "resolvedWithinBudgetRate": {
-            "delta": -0.000333,
-            "delta95Lower": -0.002181,
-            "delta95Upper": 0.001515,
+            "delta": -0.0003333333333333333,
+            "delta95Lower": -0.0021813738155068456,
+            "delta95Upper": 0.0015147071488401788,
             "includesZero": true
           }
         },
         "risk_adjusted_detection_1_0": {
           "falseZoneActivationRate": {
-            "delta": -0.000167,
-            "delta95Lower": -0.001031,
-            "delta95Upper": 0.000698,
+            "delta": -0.00016666666666666666,
+            "delta95Lower": -0.0010310071705637355,
+            "delta95Upper": 0.0006976738372304022,
             "includesZero": true
           },
           "finalTop1Accuracy": {
-            "delta": -0.000333,
-            "delta95Lower": -0.004618,
-            "delta95Upper": 0.003951,
+            "delta": -0.0003333333333333333,
+            "delta95Lower": -0.004617875259874654,
+            "delta95Upper": 0.003951208593207988,
             "includesZero": true
           },
           "meanScansToResolution": {
-            "delta": -0.003667,
-            "delta95Lower": -0.013966,
-            "delta95Upper": 0.006633,
+            "delta": -0.0036666666666666666,
+            "delta95Lower": -0.01396617715993195,
+            "delta95Upper": 0.006632843826598615,
             "includesZero": true
           },
           "resolvedWithinBudgetRate": {
-            "delta": -0.000833,
-            "delta95Lower": -0.002766,
-            "delta95Upper": 0.001099,
+            "delta": -0.0008333333333333334,
+            "delta95Lower": -0.0027659654168887254,
+            "delta95Upper": 0.0010992987502220588,
             "includesZero": true
           }
         },
         "risk_adjusted_detection_2_0": {
           "falseZoneActivationRate": {
-            "delta": -0.000167,
-            "delta95Lower": -0.001031,
-            "delta95Upper": 0.000698,
+            "delta": -0.00016666666666666666,
+            "delta95Lower": -0.0010310071705637355,
+            "delta95Upper": 0.0006976738372304022,
             "includesZero": true
           },
           "finalTop1Accuracy": {
-            "delta": -0.003333,
-            "delta95Lower": -0.008022,
-            "delta95Upper": 0.001355,
+            "delta": -0.0033333333333333335,
+            "delta95Lower": -0.008021514002613559,
+            "delta95Upper": 0.0013548473359468916,
             "includesZero": true
           },
           "meanScansToResolution": {
-            "delta": 0.003333,
-            "delta95Lower": -0.008336,
-            "delta95Upper": 0.015003,
+            "delta": 0.0033333333333333335,
+            "delta95Lower": -0.00833624078901877,
+            "delta95Upper": 0.015002907455685438,
             "includesZero": true
           },
           "resolvedWithinBudgetRate": {
-            "delta": -0.002167,
-            "delta95Lower": -0.004308,
-            "delta95Upper": -2.5e-05,
+            "delta": -0.0021666666666666666,
+            "delta95Lower": -0.004308240030082755,
+            "delta95Upper": -2.5093303250578198e-05,
             "includesZero": false
           }
         },
         "static_representative": {
           "falseZoneActivationRate": {
             "delta": -0.0005,
-            "delta95Lower": -0.001847,
-            "delta95Upper": 0.000847,
+            "delta95Lower": -0.0018469339976731982,
+            "delta95Upper": 0.0008469339976731982,
             "includesZero": true
           },
           "finalTop1Accuracy": {
-            "delta": -0.012667,
-            "delta95Lower": -0.017502,
-            "delta95Upper": -0.007832,
+            "delta": -0.012666666666666666,
+            "delta95Lower": -0.01750170684061856,
+            "delta95Upper": -0.007831626492714771,
             "includesZero": false
           },
           "meanScansToResolution": {
-            "delta": 0.096833,
-            "delta95Lower": 0.075892,
-            "delta95Upper": 0.117774,
+            "delta": 0.09683333333333333,
+            "delta95Lower": 0.0758924336448901,
+            "delta95Upper": 0.11777423302177656,
             "includesZero": false
           },
           "resolvedWithinBudgetRate": {
-            "delta": -0.015833,
-            "delta95Lower": -0.019692,
-            "delta95Upper": -0.011975,
+            "delta": -0.015833333333333335,
+            "delta95Lower": -0.019691861128122545,
+            "delta95Upper": -0.011974805538544122,
             "includesZero": false
           }
         }

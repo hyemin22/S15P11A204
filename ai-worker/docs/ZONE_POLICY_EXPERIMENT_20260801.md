@@ -144,20 +144,30 @@ Top-1 차이도 `-0.1500%p`, 95% 신뢰구간 `-0.3432%p ~ +0.0432%p`로 승격 
 승격은 selection과 sealed의 세 조건을 모두 통과해야 하며, 이를 만족한 후보가 없으므로
 `selectedRuntimePolicy`는 기존
 `lr_hmm_posterior_weighted_coverage_eig_tiebreak`를 유지한다.
+CI 경계는 artifact에 반올림 전 `float`로 기록하고 그 원값으로 승격을 판정한다.
+따라서 (10^{-7}) 수준의 악화값이 표시용 반올림으로 `0.0`이 되어 통과하는 경로가
+없으며, validator는 `bool`·비유한 경계값도 숫자로 인정하지 않는다.
 또한 validator는 통계 게이트를 통과하더라도 실제 런타임 구현 목록에 없는 정책이면
 `promoted_policy_has_runtime_implementation=false`로 실패시킨다. 실험용 정책 ID만으로
 프로덕션 승격을 통과할 수 없다.
+
+공개 ReID 입력 증거는 JSON 의미 내용을 정렬·정규화한 canonical SHA-256
+`1b898f6d4a9bc6fe185e0e38c7cb971a5293df0e997f3b5738681f37b07df152`로 고정한다.
+validator는 허용된 `experiments/results/evidence` 경로, 원본 schema/status,
+canonical hash와 Rank-1·Recall@5·distractor 지표를 모두 다시 대조한다. Windows의
+CRLF와 Git blob의 LF 차이는 더 이상 증거 해시를 바꾸지 않는다.
 
 파일럿과 최종 결과는 각각
 [`zone_policy_risk_replay_pilot_20260801.json`](../experiments/results/zone_policy_risk_replay_pilot_20260801.json),
 [`zone_policy_bayes_replay_pilot_20260801.json`](../experiments/results/zone_policy_bayes_replay_pilot_20260801.json),
 [`zone_policy_risk_replay_large_20260801.json`](../experiments/results/zone_policy_risk_replay_large_20260801.json)에
-기록했다. selection paired 비교와 양쪽 신뢰구간 게이트를 포함한 최종 artifact SHA-256은
-`eca94909539b93ecfe2b57eda9f5dd1eea206c4da0c919c827d3836e22e0c9f8`다. 승격·안전
+기록했다. selection paired 비교와 양쪽 신뢰구간 게이트를 포함한 최종 artifact의
+canonical JSON SHA-256은
+`5934565a65d2cd0db6f1fe4a34fbee42e0ae9b165f5f314c80d6ae97a4e12dd7`이다. 승격·안전
 게이트 결과는
 [`zone_policy_risk_mission_validation_20260801.json`](../experiments/results/zone_policy_risk_mission_validation_20260801.json)에
-고정했으며 SHA-256은
-`60a7be4b26cb2e001818fe1bbc0f20d11260a3afae325e4d7842883670194ce6`다.
+고정했으며 canonical JSON SHA-256은
+`8b9d70ceb2ef8e6c569ab39049eda0d4130b17681d8f231a01f19790e3015ff1`이다.
 
 ## 수치의 증거 경계
 
