@@ -17,7 +17,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Literal, TypeAlias, assert_never
+from typing import Literal, NoReturn, TypeAlias, assert_never, cast
 
 from qwen_backend.zone_probability import (
     CAMERA_OBSERVATION_RELIABILITY,
@@ -49,6 +49,8 @@ PolicyName: TypeAlias = Literal[
     "expected_bayes_accuracy",
     "expected_resolution_0_55",
 ]
+JsonScalar: TypeAlias = bool | int | float | str | None
+JsonValue: TypeAlias = JsonScalar | list["JsonValue"] | dict[str, "JsonValue"]
 CohortName: TypeAlias = Literal["selection", "sealed_test"]
 TargetState: TypeAlias = int | Literal["outside", "unknown"]
 POLICIES: tuple[PolicyName, ...] = (
@@ -79,6 +81,9 @@ RUNTIME_POLICY_IDS: dict[PolicyName, str] = {
     "expected_bayes_accuracy": "lr_hmm_expected_bayes_accuracy",
     "expected_resolution_0_55": "lr_hmm_expected_resolution_0_55",
 }
+IMPLEMENTED_RUNTIME_POLICIES: frozenset[PolicyName] = frozenset(
+    {"deployed_runtime"}
+)
 HASH_PLACEHOLDER = "0" * 64
 MAX_SCANS = 8
 
@@ -168,8 +173,22 @@ class AggregateMetrics:
     p95_scans_to_resolution: float
 
 
+def _reject_nonfinite_json(token: str) -> NoReturn:
+    raise ReplayConfigurationError(f"non-finite JSON number is forbidden: {token}")
+
+
+def _load_json(path: Path) -> JsonValue:
+    return cast(
+        JsonValue,
+        json.loads(
+            path.read_text(encoding="utf-8"),
+            parse_constant=_reject_nonfinite_json,
+        ),
+    )
+
+
 def _canonical_json_sha256(path: Path) -> str:
-    payload = json.loads(path.read_text(encoding="utf-8"))
+    payload = _load_json(path)
     canonical = json.dumps(
         payload,
         ensure_ascii=False,
@@ -753,6 +772,19 @@ def _passes_paired_promotion_gate(
     )
 
 
+def _runtime_policy_for(
+    selected: PolicyName,
+    proxy_material_improvement: bool,
+) -> str:
+    runtime_key: PolicyName = (
+        selected
+        if proxy_material_improvement
+        and selected in IMPLEMENTED_RUNTIME_POLICIES
+        else "deployed_runtime"
+    )
+    return RUNTIME_POLICY_IDS[runtime_key]
+
+
 def _finite_float(value: bool | float) -> float | None:
     if isinstance(value, bool):
         return None
@@ -761,19 +793,50 @@ def _finite_float(value: bool | float) -> float | None:
 
 
 def _public_reid_evidence(path: Path) -> dict[str, str | int | float | bool]:
-    payload = json.loads(path.read_text(encoding="utf-8"))
-    test = payload["testMetrics"]
+    payload = cast(dict[str, JsonValue], _load_json(path))
+    test = cast(dict[str, JsonValue], payload["testMetrics"])
+    sealed_count = payload.get("sealedTestEvaluationCount")
+    known_queries = test.get("known_queries")
+    distractor_queries = test.get("distractor_queries")
+    if (
+        payload.get("schemaVersion") != "prid2011-solider-open-set-v3-summary"
+        or payload.get("status") != "valid"
+        or payload.get("cacheMetadataValidated") is not True
+        or isinstance(sealed_count, bool)
+        or not isinstance(sealed_count, int)
+        or isinstance(known_queries, bool)
+        or not isinstance(known_queries, int)
+        or isinstance(distractor_queries, bool)
+        or not isinstance(distractor_queries, int)
+    ):
+        raise ReplayConfigurationError("public ReID evidence schema is invalid")
+
+    rate_keys = (
+        "known_rank1",
+        "known_recall_at5",
+        "distractor_false_match_rate",
+        "automatic_decision_accuracy",
+    )
+    rates: dict[str, float] = {}
+    for key in rate_keys:
+        value = test.get(key)
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise ReplayConfigurationError("public ReID evidence metrics are invalid")
+        number = float(value)
+        if not math.isfinite(number) or not 0 <= number <= 1:
+            raise ReplayConfigurationError("public ReID evidence metrics are invalid")
+        rates[key] = number
     return {
         "artifact": path.as_posix(),
         "sha256": _canonical_json_sha256(path),
         "dataset": "PRID2011 public cross-camera proxy",
-        "sealedTestEvaluationCount": payload["sealedTestEvaluationCount"],
-        "knownQueries": test["known_queries"],
-        "distractorQueries": test["distractor_queries"],
-        "knownRank1": test["known_rank1"],
-        "knownRecallAt5": test["known_recall_at5"],
-        "distractorFalseMatchRate": test["distractor_false_match_rate"],
-        "automaticDecisionAccuracy": test["automatic_decision_accuracy"],
+        "sealedTestEvaluationCount": sealed_count,
+        "knownQueries": known_queries,
+        "distractorQueries": distractor_queries,
+        "knownRank1": rates["known_rank1"],
+        "knownRecallAt5": rates["known_recall_at5"],
+        "distractorFalseMatchRate": rates["distractor_false_match_rate"],
+        "automaticDecisionAccuracy": rates["automatic_decision_accuracy"],
         "projectCctvEvidence": False,
     }
 
@@ -900,9 +963,7 @@ def main() -> None:
     proxy_material_improvement = (
         selection_material_improvement and sealed_material_improvement
     )
-    runtime_policy = RUNTIME_POLICY_IDS[
-        selected if proxy_material_improvement else "deployed_runtime"
-    ]
+    runtime_policy = _runtime_policy_for(selected, proxy_material_improvement)
     result = {
         "schemaVersion": "eyesonu-zone-policy-replay-v2",
         "status": "valid",

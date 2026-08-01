@@ -146,8 +146,10 @@ Top-1 차이도 `-0.1500%p`, 95% 신뢰구간 `-0.3432%p ~ +0.0432%p`로 승격 
 `lr_hmm_posterior_weighted_coverage_eig_tiebreak`를 유지한다.
 CI 경계는 artifact에 반올림 전 `float`로 기록하고 그 원값으로 승격을 판정한다.
 따라서 (10^{-7}) 수준의 악화값이 표시용 반올림으로 `0.0`이 되어 통과하는 경로가
-없으며, validator는 `bool`·비유한 경계값도 숫자로 인정하지 않는다.
-또한 validator는 통계 게이트를 통과하더라도 실제 런타임 구현 목록에 없는 정책이면
+없다. validator는 CI뿐 아니라 episode 수, aggregate 지표, operating point와 paired
+interval 전체에서 `bool`·숫자 문자열·비유한 값을 숫자로 인정하지 않는다. 원인·프로젝트
+CCTV 증거 플래그를 `true`로 변조해도 검증에 실패한다. 생성기와 validator 모두 통계
+게이트를 통과한 정책이 실제 런타임 구현 목록에 없으면 기존 배포 정책을 유지하거나
 `promoted_policy_has_runtime_implementation=false`로 실패시킨다. 실험용 정책 ID만으로
 프로덕션 승격을 통과할 수 없다.
 
@@ -167,7 +169,7 @@ canonical JSON SHA-256은
 게이트 결과는
 [`zone_policy_risk_mission_validation_20260801.json`](../experiments/results/zone_policy_risk_mission_validation_20260801.json)에
 고정했으며 canonical JSON SHA-256은
-`8b9d70ceb2ef8e6c569ab39049eda0d4130b17681d8f231a01f19790e3015ff1`이다.
+`88e662f04ce12257c2f24fee5306a96305e01e888cb17f68704f48b482654d62`이다.
 
 ## 수치의 증거 경계
 

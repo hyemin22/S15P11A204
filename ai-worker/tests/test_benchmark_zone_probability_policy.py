@@ -213,6 +213,17 @@ def test_promotion_gate_rejects_boolean_confidence_bound() -> None:
     assert benchmark._passes_paired_promotion_gate(comparison) is False
 
 
+def test_unimplemented_candidate_never_becomes_generated_runtime_policy() -> None:
+    runtime_policy = benchmark._runtime_policy_for(
+        "hybrid_eig_0_25",
+        proxy_material_improvement=True,
+    )
+
+    assert runtime_policy == (
+        benchmark.RUNTIME_POLICY_IDS["deployed_runtime"]
+    )
+
+
 def test_public_evidence_hash_is_stable_across_json_line_endings(
     tmp_path: Path,
 ) -> None:
