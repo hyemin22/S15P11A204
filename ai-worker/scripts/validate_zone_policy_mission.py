@@ -18,6 +18,7 @@ RUNTIME_POLICY_IDS = {
     "expected_bayes_accuracy": "lr_hmm_expected_bayes_accuracy",
     "expected_resolution_0_55": "lr_hmm_expected_resolution_0_55",
 }
+IMPLEMENTED_RUNTIME_POLICIES = frozenset({"deployed_runtime"})
 
 
 def main() -> None:
@@ -42,8 +43,11 @@ def main() -> None:
         and selected_comparison["finalTop1Accuracy"]["delta95Lower"] >= 0
     )
     promotion = result["promotionDecision"]
+    promoted_policy_implemented = selected_name in IMPLEMENTED_RUNTIME_POLICIES
     expected_runtime_policy = RUNTIME_POLICY_IDS[
-        selected_name if paired_improvement else "deployed_runtime"
+        selected_name
+        if paired_improvement and promoted_policy_implemented
+        else "deployed_runtime"
     ]
     expected_paired_count = (
         len(replay["scenarios"])
@@ -85,6 +89,9 @@ def main() -> None:
         ),
         "runtime_policy_matches_promotion_decision": (
             result["selectedRuntimePolicy"] == expected_runtime_policy
+        ),
+        "promoted_policy_has_runtime_implementation": (
+            not paired_improvement or promoted_policy_implemented
         ),
         "operator_review_enforced": safety["operatorReviewRequired"] is True,
         "auto_match_disabled": safety["autoMatchAllowed"] is False,

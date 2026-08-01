@@ -8,6 +8,7 @@
     "operator_review_enforced": true,
     "paired_episode_count_is_sealed_only": true,
     "project_claim_blocked": true,
+    "promoted_policy_has_runtime_implementation": true,
     "promotion_decision_matches_paired_interval": true,
     "provenance_required": true,
     "result_valid": true,

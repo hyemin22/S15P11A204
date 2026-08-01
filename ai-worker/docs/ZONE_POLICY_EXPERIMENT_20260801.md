@@ -139,6 +139,9 @@ selection 승자는 Hybrid EIG 25%였지만, sealed에서 기존 정책 대비 �
 집중은 `+0.0333%p`였다. 세 승격 조건을 동시에 통과한 후보가 없으므로
 `selectedRuntimePolicy`는 기존
 `lr_hmm_posterior_weighted_coverage_eig_tiebreak`를 유지한다.
+또한 validator는 통계 게이트를 통과하더라도 실제 런타임 구현 목록에 없는 정책이면
+`promoted_policy_has_runtime_implementation=false`로 실패시킨다. 실험용 정책 ID만으로
+프로덕션 승격을 통과할 수 없다.
 
 파일럿과 최종 결과는 각각
 [`zone_policy_risk_replay_pilot_20260801.json`](../experiments/results/zone_policy_risk_replay_pilot_20260801.json),
