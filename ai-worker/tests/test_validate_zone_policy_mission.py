@@ -5,9 +5,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-RESULT_SOURCE = (
-    "experiments/results/zone_policy_risk_replay_large_20260801.json"
-)
+RESULT_SOURCE = "experiments/results/zone_policy_risk_replay_large_20260801.json"
 
 
 def test_validator_rejects_promotion_that_conflicts_with_paired_interval(
@@ -42,7 +40,7 @@ def test_validator_rejects_promotion_that_conflicts_with_paired_interval(
     assert artifact["passed"] is False
 
 
-def test_validator_rejects_promoted_candidate_with_deployed_runtime_id(
+def test_validator_rejects_summary_forged_promotion_with_deployed_runtime_id(
     tmp_path: Path,
 ) -> None:
     repository = Path(__file__).resolve().parents[1]
@@ -81,15 +79,16 @@ def test_validator_rejects_promoted_candidate_with_deployed_runtime_id(
 
     artifact = json.loads(output_path.read_text(encoding="utf-8"))
     assert completed.returncode == 1
-    assert artifact["checks"]["selection_paired_interval_decision_matches"] is True
-    assert artifact["checks"]["sealed_paired_interval_decision_matches"] is True
-    assert artifact["checks"]["promotion_decision_matches_paired_intervals"] is True
+    assert artifact["checks"]["summaries_recomputed_from_paired_evidence"] is False
+    assert artifact["checks"]["selection_paired_interval_decision_matches"] is False
+    assert artifact["checks"]["sealed_paired_interval_decision_matches"] is False
+    assert artifact["checks"]["promotion_decision_matches_paired_intervals"] is False
     assert artifact["checks"]["runtime_policy_matches_promotion_decision"] is True
-    assert artifact["checks"]["promoted_policy_has_runtime_implementation"] is False
+    assert artifact["checks"]["promoted_policy_has_runtime_implementation"] is True
     assert artifact["passed"] is False
 
 
-def test_validator_rejects_promoted_candidate_without_runtime_implementation(
+def test_validator_rejects_summary_forged_unimplemented_runtime_policy(
     tmp_path: Path,
 ) -> None:
     repository = Path(__file__).resolve().parents[1]
@@ -128,7 +127,10 @@ def test_validator_rejects_promoted_candidate_without_runtime_implementation(
 
     artifact = json.loads(output_path.read_text(encoding="utf-8"))
     assert completed.returncode == 1
-    assert artifact["checks"]["promoted_policy_has_runtime_implementation"] is False
+    assert artifact["checks"]["summaries_recomputed_from_paired_evidence"] is False
+    assert artifact["checks"]["promotion_decision_matches_paired_intervals"] is False
+    assert artifact["checks"]["runtime_policy_matches_promotion_decision"] is False
+    assert artifact["checks"]["promoted_policy_has_runtime_implementation"] is True
     assert artifact["passed"] is False
 
 
@@ -173,9 +175,7 @@ def test_validator_rejects_candidate_that_only_passes_sealed_interval(
 
     artifact = json.loads(output_path.read_text(encoding="utf-8"))
     assert completed.returncode == 1
-    assert (
-        artifact["checks"]["selection_paired_interval_decision_matches"] is False
-    )
+    assert artifact["checks"]["selection_paired_interval_decision_matches"] is False
     assert artifact["checks"]["promotion_decision_matches_paired_intervals"] is False
     assert artifact["passed"] is False
 
@@ -216,7 +216,5 @@ def test_validator_rejects_boolean_confidence_bound(tmp_path: Path) -> None:
 
     artifact = json.loads(output_path.read_text(encoding="utf-8"))
     assert completed.returncode == 1
-    assert (
-        artifact["checks"]["selection_paired_interval_decision_matches"] is False
-    )
+    assert artifact["checks"]["selection_paired_interval_decision_matches"] is False
     assert artifact["passed"] is False

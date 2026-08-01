@@ -1,27 +1,52 @@
 from __future__ import annotations
 
-import hashlib
-import json
-import math
+import importlib
 from collections.abc import Mapping
-from pathlib import Path
-from typing import NoReturn, TypeAlias, cast
+from typing import TypeAlias
 
-RUNTIME_POLICY_IDS = {
-    "static_representative": "static_representative",
-    "deployed_runtime": "lr_hmm_posterior_weighted_coverage_eig_tiebreak",
-    "pure_information_gain": "lr_hmm_pure_information_gain",
-    "hybrid_eig_0_25": "lr_hmm_hybrid_eig_0_25",
-    "hybrid_eig_0_50": "lr_hmm_hybrid_eig_0_50",
-    "hybrid_eig_0_75": "lr_hmm_hybrid_eig_0_75",
-    "expected_detection": "lr_hmm_expected_detection",
-    "risk_adjusted_detection_0_5": "lr_hmm_risk_adjusted_detection_0_5",
-    "risk_adjusted_detection_1_0": "lr_hmm_risk_adjusted_detection_1_0",
-    "risk_adjusted_detection_2_0": "lr_hmm_risk_adjusted_detection_2_0",
-    "expected_bayes_accuracy": "lr_hmm_expected_bayes_accuracy",
-    "expected_resolution_0_55": "lr_hmm_expected_resolution_0_55",
-}
-IMPLEMENTED_RUNTIME_POLICIES = frozenset({"deployed_runtime"})
+if __package__:
+    from scripts import zone_policy_registry as _registry
+    from scripts.zone_policy_json import (
+        JsonScalar,
+        JsonValue,
+        MissionValidationInputError,
+        canonical_json_sha256,
+        finite_float,
+        json_exact_equal,
+        load_json,
+        parse_json_text,
+        same_scalar,
+        strict_int,
+    )
+    from scripts.zone_policy_registry import PolicyName
+else:
+    import zone_policy_registry as _registry
+    from zone_policy_json import (
+        JsonScalar,
+        JsonValue,
+        MissionValidationInputError,
+        canonical_json_sha256,
+        finite_float,
+        json_exact_equal,
+        load_json,
+        parse_json_text,
+        same_scalar,
+        strict_int,
+    )
+    from zone_policy_registry import PolicyName
+
+EXPECTED_MAX_SCANS = _registry.EXPECTED_MAX_SCANS
+EXPECTED_PAIRED_EVIDENCE_SHA256 = _registry.EXPECTED_PAIRED_EVIDENCE_SHA256
+EXPECTED_PUBLIC_REID_CANONICAL_SHA256 = _registry.EXPECTED_PUBLIC_REID_CANONICAL_SHA256
+IMPLEMENTED_RUNTIME_POLICIES = _registry.IMPLEMENTED_RUNTIME_POLICIES
+OPERATING_POINT_VALUES = _registry.OPERATING_POINT_VALUES
+POLICIES = _registry.POLICIES
+PROMOTION_REASON = _registry.PROMOTION_REASON
+REPLAY_KIND = _registry.REPLAY_KIND
+RUNTIME_POLICY_IDS = _registry.RUNTIME_POLICY_IDS
+RUNTIME_POLICY_IMPLEMENTATIONS = _registry.RUNTIME_POLICY_IMPLEMENTATIONS
+SCENARIOS = _registry.SCENARIOS
+
 METRIC_FIELDS = frozenset(
     {
         "episodes",
@@ -40,68 +65,29 @@ PAIRED_METRICS = frozenset(
         "meanScansToResolution",
     }
 )
-INTERVAL_FIELDS = frozenset(
-    {"delta", "delta95Lower", "delta95Upper", "includesZero"}
-)
-EXPECTED_SCENARIOS = frozenset(
-    {
-        "location_certain",
-        "location_uncertain",
-        "currently_inside",
-        "recording_only_or_outside",
-    }
-)
-JsonScalar: TypeAlias = bool | int | float | str | None
-JsonValue: TypeAlias = JsonScalar | list["JsonValue"] | dict[str, "JsonValue"]
+INTERVAL_FIELDS = frozenset({"delta", "delta95Lower", "delta95Upper", "includesZero"})
+EXPECTED_SCENARIOS = frozenset(SCENARIOS)
+IntervalLike: TypeAlias = Mapping[str, bool | float]
+ComparisonLike: TypeAlias = Mapping[str, IntervalLike]
 
 
-class MissionValidationInputError(ValueError):
-    pass
-
-
-def _reject_nonfinite_json(token: str) -> NoReturn:
-    raise MissionValidationInputError(f"non-finite JSON number is forbidden: {token}")
-
-
-def load_json(path: Path) -> JsonValue:
-    return cast(
-        JsonValue,
-        json.loads(
-            path.read_text(encoding="utf-8"),
-            parse_constant=_reject_nonfinite_json,
+def runtime_policy_implemented(policy: str) -> bool:
+    implementation = next(
+        (
+            target
+            for registered_policy, target in RUNTIME_POLICY_IMPLEMENTATIONS.items()
+            if registered_policy == policy
         ),
+        None,
     )
+    if implementation is None:
+        return False
+    module_name, attribute_name = implementation
+    module = importlib.import_module(module_name)
+    return callable(getattr(module, attribute_name, None))
 
 
-def canonical_json_sha256(path: Path) -> str:
-    payload = load_json(path)
-    canonical = json.dumps(
-        payload,
-        ensure_ascii=False,
-        sort_keys=True,
-        separators=(",", ":"),
-    )
-    return hashlib.sha256(canonical.encode()).hexdigest()
-
-
-def finite_float(value: JsonValue) -> float | None:
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        return None
-    numeric = float(value)
-    return numeric if math.isfinite(numeric) else None
-
-
-def strict_int(value: JsonValue, *, minimum: int = 0) -> int | None:
-    if isinstance(value, bool) or not isinstance(value, int) or value < minimum:
-        return None
-    return value
-
-
-def same_scalar(left: JsonValue, right: JsonValue) -> bool:
-    return type(left) is type(right) and left == right
-
-
-def _metric_record_valid(value: JsonValue, *, expected_episodes: int) -> bool:
+def metric_record_valid(value: JsonValue, *, expected_episodes: int) -> bool:
     if not isinstance(value, dict) or set(value) != set(METRIC_FIELDS):
         return False
     episodes = strict_int(value.get("episodes"))
@@ -126,7 +112,7 @@ def aggregate_map_valid(value: JsonValue, *, expected_episodes: int) -> bool:
         isinstance(value, dict)
         and set(value) == set(RUNTIME_POLICY_IDS)
         and all(
-            _metric_record_valid(metrics, expected_episodes=expected_episodes)
+            metric_record_valid(metrics, expected_episodes=expected_episodes)
             for metrics in value.values()
         )
     )
@@ -164,44 +150,45 @@ def paired_comparisons_valid(value: JsonValue) -> bool:
 
 
 def operating_points_valid(value: JsonValue) -> bool:
-    if not isinstance(value, list) or not value:
+    if not isinstance(value, list) or len(value) != len(OPERATING_POINT_VALUES):
         return False
-    names: set[str] = set()
-    for point in value:
-        if not isinstance(point, dict):
+    for point, expected in zip(value, OPERATING_POINT_VALUES, strict=True):
+        if not isinstance(point, dict) or set(point) != {
+            "name",
+            "sensitivity",
+            "false_positive_rate",
+            "unavailable_rate",
+        }:
             return False
-        name = point.get("name")
-        rates = (
-            finite_float(point.get("sensitivity")),
-            finite_float(point.get("false_positive_rate")),
-            finite_float(point.get("unavailable_rate")),
-        )
-        if (
-            not isinstance(name, str)
-            or not name
-            or name in names
-            or not all(rate is not None and 0 <= rate <= 1 for rate in rates)
-        ):
+        name, sensitivity, false_positive_rate, unavailable_rate = expected
+        expected_point: dict[str, JsonValue] = {
+            "name": name,
+            "sensitivity": sensitivity,
+            "false_positive_rate": false_positive_rate,
+            "unavailable_rate": unavailable_rate,
+        }
+        if not json_exact_equal(point, expected_point):
             return False
-        names.add(name)
     return True
 
 
-def passes_paired_promotion_gate(comparison: Mapping[str, JsonValue]) -> bool:
-    resolved = comparison.get("resolvedWithinBudgetRate")
-    false_activation = comparison.get("falseZoneActivationRate")
-    top1 = comparison.get("finalTop1Accuracy")
-    if not all(isinstance(value, dict) for value in (resolved, false_activation, top1)):
-        return False
-    resolved_lower = finite_float(
-        cast(dict[str, JsonValue], resolved).get("delta95Lower")
-    )
-    false_activation_upper = finite_float(
-        cast(dict[str, JsonValue], false_activation).get("delta95Upper")
-    )
-    top1_lower = finite_float(
-        cast(dict[str, JsonValue], top1).get("delta95Lower")
-    )
+def _interval_bound(
+    comparison: Mapping[str, JsonValue] | ComparisonLike,
+    metric: str,
+    bound: str,
+) -> float | None:
+    interval = comparison.get(metric)
+    if not isinstance(interval, dict):
+        return None
+    return finite_float(interval.get(bound))
+
+
+def passes_paired_promotion_gate(
+    comparison: Mapping[str, JsonValue] | ComparisonLike,
+) -> bool:
+    resolved_lower = _interval_bound(comparison, "resolvedWithinBudgetRate", "delta95Lower")
+    false_activation_upper = _interval_bound(comparison, "falseZoneActivationRate", "delta95Upper")
+    top1_lower = _interval_bound(comparison, "finalTop1Accuracy", "delta95Lower")
     return bool(
         resolved_lower is not None
         and false_activation_upper is not None
@@ -210,3 +197,35 @@ def passes_paired_promotion_gate(comparison: Mapping[str, JsonValue]) -> bool:
         and false_activation_upper <= 0
         and top1_lower >= 0
     )
+
+
+__all__ = [
+    "EXPECTED_MAX_SCANS",
+    "EXPECTED_PAIRED_EVIDENCE_SHA256",
+    "EXPECTED_PUBLIC_REID_CANONICAL_SHA256",
+    "EXPECTED_SCENARIOS",
+    "IMPLEMENTED_RUNTIME_POLICIES",
+    "OPERATING_POINT_VALUES",
+    "POLICIES",
+    "PROMOTION_REASON",
+    "REPLAY_KIND",
+    "RUNTIME_POLICY_IDS",
+    "SCENARIOS",
+    "JsonScalar",
+    "JsonValue",
+    "MissionValidationInputError",
+    "PolicyName",
+    "aggregate_map_valid",
+    "canonical_json_sha256",
+    "finite_float",
+    "json_exact_equal",
+    "load_json",
+    "metric_record_valid",
+    "operating_points_valid",
+    "paired_comparisons_valid",
+    "parse_json_text",
+    "passes_paired_promotion_gate",
+    "runtime_policy_implemented",
+    "same_scalar",
+    "strict_int",
+]

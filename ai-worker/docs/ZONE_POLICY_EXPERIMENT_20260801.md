@@ -165,11 +165,37 @@ CRLF와 Git blob의 LF 차이는 더 이상 증거 해시를 바꾸지 않는다
 [`zone_policy_risk_replay_large_20260801.json`](../experiments/results/zone_policy_risk_replay_large_20260801.json)에
 기록했다. selection paired 비교와 양쪽 신뢰구간 게이트를 포함한 최종 artifact의
 canonical JSON SHA-256은
-`5934565a65d2cd0db6f1fe4a34fbee42e0ae9b165f5f314c80d6ae97a4e12dd7`이다. 승격·안전
+`5f23698edcceb17c3dfd1cd1154bc462a494cc1902babd9e6c5c9e354cd946fc`이다. 승격·안전
 게이트 결과는
 [`zone_policy_risk_mission_validation_20260801.json`](../experiments/results/zone_policy_risk_mission_validation_20260801.json)에
 고정했으며 canonical JSON SHA-256은
-`88e662f04ce12257c2f24fee5306a96305e01e888cb17f68704f48b482654d62`이다.
+`6769ddd94900ffd60d5473e03cb65456e0cba4bf4ff1c7933deb1312df05afb7`이다.
+
+### v3 원시 paired 증거 재검산
+
+최종 replay는 정책별 요약 수치만 신뢰하지 않는다. selection 6,000 episode와 sealed
+6,000 episode에서 12개 정책의 결과를 모두 기록한 144,000행을
+[`zone_policy_paired_outcomes_20260801.jsonl.zlib`](../experiments/results/evidence/zone_policy_paired_outcomes_20260801.jsonl.zlib)에
+보존하고, validator가 이 원시 결과에서 aggregate, 정책 간 paired 95% 신뢰구간,
+scenario/operating-point별 지표와 최종 선택 정책을 다시 계산한다. 압축 증거의 고정
+SHA-256은
+`cb9ab656127bc6d374d7e34f3985722c35f37ba9d235257b16e8993598752f3e`이다.
+
+동일 시드 `20260806`으로 전체 실험을 두 번 실행한 결과 paired 증거 SHA-256, replay raw
+SHA-256 `20566f5d3b1c7b438a2b8c026aa36efb5b5be36f3baa528b2dd2f20e64afe0e2`,
+전체 출력 로그 SHA-256이 각각 완전히 일치했다. 두 실행 시간은 436.862초와
+437.492초였다.
+
+선정 후보 `hybrid_eig_0_25`의 sealed 해결률은 61.450%, Top-1은 79.400%, 오탐 구역
+활성화율은 0.967%였다. 기존 런타임은 각각 61.433%, 79.283%, 0.933%였다. 해결률
+차이의 paired 95% 신뢰구간은 `-0.0698%p ~ +0.1031%p`, Top-1 차이의 하한은
+`-0.0925%p`, 오탐 구역 활성화율 차이의 상한은 `+0.0795%p`여서 승격 조건을
+충족하지 못했다. 따라서 실제 런타임은 계속
+`lr_hmm_posterior_weighted_coverage_eig_tiebreak`를 사용한다.
+
+이 결과는 공개 ReID proxy와 결정론적 topology replay에 대한 증거이며 프로젝트 CCTV
+일반화 85% 또는 실제 카메라 효용의 인과적 개선 증거는 아니다. 운영 계약은 계속
+`operatorReviewRequired=true`, `autoMatchAllowed=false`다.
 
 ## 수치의 증거 경계
 

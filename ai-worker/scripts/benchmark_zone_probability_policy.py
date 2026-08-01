@@ -17,7 +17,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Literal, NoReturn, TypeAlias, assert_never, cast
+from typing import Literal, TypeAlias, assert_never, cast
 
 from qwen_backend.zone_probability import (
     CAMERA_OBSERVATION_RELIABILITY,
@@ -35,57 +35,53 @@ from qwen_backend.zone_probability_schemas import (
     ZoneProbabilityResponse,
 )
 
-PolicyName: TypeAlias = Literal[
-    "static_representative",
-    "deployed_runtime",
-    "pure_information_gain",
-    "hybrid_eig_0_25",
-    "hybrid_eig_0_50",
-    "hybrid_eig_0_75",
-    "expected_detection",
-    "risk_adjusted_detection_0_5",
-    "risk_adjusted_detection_1_0",
-    "risk_adjusted_detection_2_0",
-    "expected_bayes_accuracy",
-    "expected_resolution_0_55",
-]
-JsonScalar: TypeAlias = bool | int | float | str | None
-JsonValue: TypeAlias = JsonScalar | list["JsonValue"] | dict[str, "JsonValue"]
+if __package__:
+    from scripts.zone_policy_paired_evidence import write_paired_records
+    from scripts.zone_policy_result_schema import (
+        EXPECTED_MAX_SCANS,
+        EXPECTED_PAIRED_EVIDENCE_SHA256,
+        EXPECTED_PUBLIC_REID_CANONICAL_SHA256,
+        OPERATING_POINT_VALUES,
+        POLICIES,
+        PROMOTION_REASON,
+        REPLAY_KIND,
+        RUNTIME_POLICY_IDS,
+        SCENARIOS,
+        JsonValue,
+        PolicyName,
+        canonical_json_sha256,
+        load_json,
+        runtime_policy_implemented,
+    )
+    from scripts.zone_policy_result_schema import (
+        passes_paired_promotion_gate as _passes_paired_promotion_gate,
+    )
+else:
+    from zone_policy_paired_evidence import write_paired_records
+    from zone_policy_result_schema import (
+        EXPECTED_MAX_SCANS,
+        EXPECTED_PAIRED_EVIDENCE_SHA256,
+        EXPECTED_PUBLIC_REID_CANONICAL_SHA256,
+        OPERATING_POINT_VALUES,
+        POLICIES,
+        PROMOTION_REASON,
+        REPLAY_KIND,
+        RUNTIME_POLICY_IDS,
+        SCENARIOS,
+        JsonValue,
+        PolicyName,
+        canonical_json_sha256,
+        load_json,
+        runtime_policy_implemented,
+    )
+    from zone_policy_result_schema import (
+        passes_paired_promotion_gate as _passes_paired_promotion_gate,
+    )
+
 CohortName: TypeAlias = Literal["selection", "sealed_test"]
 TargetState: TypeAlias = int | Literal["outside", "unknown"]
-POLICIES: tuple[PolicyName, ...] = (
-    "static_representative",
-    "deployed_runtime",
-    "pure_information_gain",
-    "hybrid_eig_0_25",
-    "hybrid_eig_0_50",
-    "hybrid_eig_0_75",
-    "expected_detection",
-    "risk_adjusted_detection_0_5",
-    "risk_adjusted_detection_1_0",
-    "risk_adjusted_detection_2_0",
-    "expected_bayes_accuracy",
-    "expected_resolution_0_55",
-)
-RUNTIME_POLICY_IDS: dict[PolicyName, str] = {
-    "static_representative": "static_representative",
-    "deployed_runtime": "lr_hmm_posterior_weighted_coverage_eig_tiebreak",
-    "pure_information_gain": "lr_hmm_pure_information_gain",
-    "hybrid_eig_0_25": "lr_hmm_hybrid_eig_0_25",
-    "hybrid_eig_0_50": "lr_hmm_hybrid_eig_0_50",
-    "hybrid_eig_0_75": "lr_hmm_hybrid_eig_0_75",
-    "expected_detection": "lr_hmm_expected_detection",
-    "risk_adjusted_detection_0_5": "lr_hmm_risk_adjusted_detection_0_5",
-    "risk_adjusted_detection_1_0": "lr_hmm_risk_adjusted_detection_1_0",
-    "risk_adjusted_detection_2_0": "lr_hmm_risk_adjusted_detection_2_0",
-    "expected_bayes_accuracy": "lr_hmm_expected_bayes_accuracy",
-    "expected_resolution_0_55": "lr_hmm_expected_resolution_0_55",
-}
-IMPLEMENTED_RUNTIME_POLICIES: frozenset[PolicyName] = frozenset(
-    {"deployed_runtime"}
-)
 HASH_PLACEHOLDER = "0" * 64
-MAX_SCANS = 8
+MAX_SCANS = EXPECTED_MAX_SCANS
 
 
 class ReplayConfigurationError(ValueError):
@@ -173,29 +169,8 @@ class AggregateMetrics:
     p95_scans_to_resolution: float
 
 
-def _reject_nonfinite_json(token: str) -> NoReturn:
-    raise ReplayConfigurationError(f"non-finite JSON number is forbidden: {token}")
-
-
-def _load_json(path: Path) -> JsonValue:
-    return cast(
-        JsonValue,
-        json.loads(
-            path.read_text(encoding="utf-8"),
-            parse_constant=_reject_nonfinite_json,
-        ),
-    )
-
-
 def _canonical_json_sha256(path: Path) -> str:
-    payload = _load_json(path)
-    canonical = json.dumps(
-        payload,
-        ensure_ascii=False,
-        sort_keys=True,
-        separators=(",", ":"),
-    )
-    return hashlib.sha256(canonical.encode()).hexdigest()
+    return canonical_json_sha256(path)
 
 
 def _operating_hash(point: OperatingPoint) -> str:
@@ -262,9 +237,7 @@ def _cameras(rng: random.Random, point: OperatingPoint) -> tuple[ReplayCamera, .
                     health_score=rng.uniform(0.72, 1.0),
                     freshness_score=rng.uniform(0.75, 1.0),
                     route_centrality=(
-                        rng.uniform(0.62, 0.95)
-                        if position == 1
-                        else rng.uniform(0.35, 0.82)
+                        rng.uniform(0.62, 0.95) if position == 1 else rng.uniform(0.35, 0.82)
                     ),
                     sensitivity=point.sensitivity,
                     false_positive_rate=point.false_positive_rate,
@@ -402,13 +375,9 @@ def _risk_adjusted_detection_score(
 ) -> tuple[float, float, int, int, str]:
     zone_probability = zone_probabilities.get(camera.zone_id, 0.0)
     operational_probability = camera.recording_coverage * camera.health_score
-    expected_true_hit = (
-        zone_probability * camera.sensitivity * operational_probability
-    )
+    expected_true_hit = zone_probability * camera.sensitivity * operational_probability
     expected_false_hit = (
-        (1.0 - zone_probability)
-        * camera.false_positive_rate
-        * operational_probability
+        (1.0 - zone_probability) * camera.false_positive_rate * operational_probability
     )
     return (
         expected_true_hit - false_hit_penalty * expected_false_hit,
@@ -439,13 +408,10 @@ def _expected_bayes_utilities(
                 if state == camera.zone_id
                 else camera.false_positive_rate * operational_probability
             )
-            likelihood = (
-                detection_probability if detected else 1.0 - detection_probability
-            )
+            likelihood = detection_probability if detected else 1.0 - detection_probability
             observation_probability += prior_probability * likelihood
             posterior_weights.append(
-                prior_probability
-                * (max(1e-9, likelihood) ** CAMERA_OBSERVATION_RELIABILITY)
+                prior_probability * (max(1e-9, likelihood) ** CAMERA_OBSERVATION_RELIABILITY)
             )
         normalizer = sum(posterior_weights)
         top_probability = max(posterior_weights) / normalizer
@@ -454,15 +420,11 @@ def _expected_bayes_utilities(
     hit_probability, hit_top_probability = outcome(detected=True)
     miss_probability, miss_top_probability = outcome(detected=False)
     expected_accuracy = (
-        hit_probability * hit_top_probability
-        + miss_probability * miss_top_probability
+        hit_probability * hit_top_probability + miss_probability * miss_top_probability
     )
-    expected_resolution = (
-        hit_probability
-        * (hit_top_probability if hit_top_probability >= 0.55 else 0.0)
-        + miss_probability
-        * (miss_top_probability if miss_top_probability >= 0.55 else 0.0)
-    )
+    expected_resolution = hit_probability * (
+        hit_top_probability if hit_top_probability >= 0.55 else 0.0
+    ) + miss_probability * (miss_top_probability if miss_top_probability >= 0.55 else 0.0)
     return expected_accuracy, expected_resolution
 
 
@@ -486,12 +448,8 @@ def _choose_camera(
     if not remaining:
         return None
     ranking_by_id = {item.camera_id: item for item in response.ranked_cameras}
-    zone_probabilities = {
-        item.zone_id: item.probability for item in response.zone_posterior
-    }
-    ranked_remaining = tuple(
-        camera for camera in remaining if camera.camera_id in ranking_by_id
-    )
+    zone_probabilities = {item.zone_id: item.probability for item in response.zone_posterior}
+    ranked_remaining = tuple(camera for camera in remaining if camera.camera_id in ranking_by_id)
     information_weight: float
     match policy:
         case "static_representative":
@@ -519,30 +477,22 @@ def _choose_camera(
         case "expected_detection":
             return max(
                 remaining,
-                key=lambda camera: _risk_adjusted_detection_score(
-                    camera, zone_probabilities, 0.0
-                ),
+                key=lambda camera: _risk_adjusted_detection_score(camera, zone_probabilities, 0.0),
             )
         case "risk_adjusted_detection_0_5":
             return max(
                 remaining,
-                key=lambda camera: _risk_adjusted_detection_score(
-                    camera, zone_probabilities, 0.5
-                ),
+                key=lambda camera: _risk_adjusted_detection_score(camera, zone_probabilities, 0.5),
             )
         case "risk_adjusted_detection_1_0":
             return max(
                 remaining,
-                key=lambda camera: _risk_adjusted_detection_score(
-                    camera, zone_probabilities, 1.0
-                ),
+                key=lambda camera: _risk_adjusted_detection_score(camera, zone_probabilities, 1.0),
             )
         case "risk_adjusted_detection_2_0":
             return max(
                 remaining,
-                key=lambda camera: _risk_adjusted_detection_score(
-                    camera, zone_probabilities, 2.0
-                ),
+                key=lambda camera: _risk_adjusted_detection_score(camera, zone_probabilities, 2.0),
             )
         case "expected_bayes_accuracy":
             return max(
@@ -570,8 +520,7 @@ def _choose_camera(
         return None
     utilities = tuple(ranking_by_id[camera.camera_id].utility for camera in ranked_remaining)
     information_gains = tuple(
-        ranking_by_id[camera.camera_id].expected_information_gain
-        for camera in ranked_remaining
+        ranking_by_id[camera.camera_id].expected_information_gain for camera in ranked_remaining
     )
     utility_min, utility_max = min(utilities), max(utilities)
     information_min, information_max = min(information_gains), max(information_gains)
@@ -752,48 +701,20 @@ def _paired_comparison(
     }
 
 
-def _passes_paired_promotion_gate(
-    comparison: Mapping[str, Mapping[str, bool | float]],
-) -> bool:
-    resolved_lower = _finite_float(
-        comparison["resolvedWithinBudgetRate"]["delta95Lower"]
-    )
-    false_activation_upper = _finite_float(
-        comparison["falseZoneActivationRate"]["delta95Upper"]
-    )
-    top1_lower = _finite_float(comparison["finalTop1Accuracy"]["delta95Lower"])
-    return bool(
-        resolved_lower is not None
-        and false_activation_upper is not None
-        and top1_lower is not None
-        and resolved_lower > 0
-        and false_activation_upper <= 0
-        and top1_lower >= 0
-    )
-
-
 def _runtime_policy_for(
     selected: PolicyName,
     proxy_material_improvement: bool,
 ) -> str:
     runtime_key: PolicyName = (
         selected
-        if proxy_material_improvement
-        and selected in IMPLEMENTED_RUNTIME_POLICIES
+        if proxy_material_improvement and runtime_policy_implemented(selected)
         else "deployed_runtime"
     )
     return RUNTIME_POLICY_IDS[runtime_key]
 
 
-def _finite_float(value: bool | float) -> float | None:
-    if isinstance(value, bool):
-        return None
-    numeric = float(value)
-    return numeric if math.isfinite(numeric) else None
-
-
 def _public_reid_evidence(path: Path) -> dict[str, str | int | float | bool]:
-    payload = cast(dict[str, JsonValue], _load_json(path))
+    payload = cast(dict[str, JsonValue], load_json(path))
     test = cast(dict[str, JsonValue], payload["testMetrics"])
     sealed_count = payload.get("sealedTestEvaluationCount")
     known_queries = test.get("known_queries")
@@ -826,9 +747,12 @@ def _public_reid_evidence(path: Path) -> dict[str, str | int | float | bool]:
         if not math.isfinite(number) or not 0 <= number <= 1:
             raise ReplayConfigurationError("public ReID evidence metrics are invalid")
         rates[key] = number
+    canonical_hash = _canonical_json_sha256(path)
+    if canonical_hash != EXPECTED_PUBLIC_REID_CANONICAL_SHA256:
+        raise ReplayConfigurationError("public ReID evidence digest is not trusted")
     return {
         "artifact": path.as_posix(),
-        "sha256": _canonical_json_sha256(path),
+        "sha256": canonical_hash,
         "dataset": "PRID2011 public cross-camera proxy",
         "sealedTestEvaluationCount": sealed_count,
         "knownQueries": known_queries,
@@ -848,6 +772,38 @@ def _runtime_evidence() -> dict[str, str]:
     }
 
 
+def _paired_record(
+    outcome: EpisodeOutcome,
+    *,
+    base_seed: int,
+    scenario_indexes: Mapping[str, int],
+    point_indexes: Mapping[str, int],
+) -> dict[str, JsonValue]:
+    episode_index = int(outcome.episode_id.rsplit(":", maxsplit=1)[1])
+    cohort_offset = 0 if outcome.cohort == "selection" else 10_000_000
+    cell_seed = (
+        base_seed
+        + cohort_offset
+        + scenario_indexes[outcome.scenario] * 1_000_000
+        + point_indexes[outcome.operating_point] * 100_000
+        + episode_index
+    )
+    return {
+        "cohort": outcome.cohort,
+        "episodeId": outcome.episode_id,
+        "episodeIndex": episode_index,
+        "cellSeed": cell_seed,
+        "scenario": outcome.scenario,
+        "operatingPoint": outcome.operating_point,
+        "policy": outcome.policy,
+        "targetState": outcome.target_state,
+        "scansToResolution": outcome.scans_to_resolution,
+        "resolvedWithinBudget": outcome.resolved_within_budget,
+        "finalTop1Correct": outcome.final_top1_correct,
+        "falseZoneActivation": outcome.false_zone_activation,
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         description="Selection plus sealed replay of static, deployed, EIG, and hybrid policies"
@@ -855,6 +811,7 @@ def main() -> None:
     parser.add_argument("--episodes-per-cell", type=int, default=125)
     parser.add_argument("--seed", type=int, default=20260801)
     parser.add_argument("--public-reid-result", type=Path, required=True)
+    parser.add_argument("--paired-evidence-output", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     if args.episodes_per_cell < 50:
@@ -862,17 +819,11 @@ def main() -> None:
 
     public_evidence = _public_reid_evidence(args.public_reid_result)
     model_sha = str(public_evidence["sha256"])
-    points = (
-        OperatingPoint("validation_wilson_conservative", 0.84, 0.09, 0.10),
-        OperatingPoint("degraded_camera", 0.70, 0.15, 0.20),
-        OperatingPoint("occlusion_stress", 0.60, 0.18, 0.25),
+    points = tuple(
+        OperatingPoint(name, sensitivity, false_positive_rate, unavailable_rate)
+        for name, sensitivity, false_positive_rate, unavailable_rate in OPERATING_POINT_VALUES
     )
-    scenarios = (
-        "location_certain",
-        "location_uncertain",
-        "currently_inside",
-        "recording_only_or_outside",
-    )
+    scenarios = SCENARIOS
     outcomes: list[EpisodeOutcome] = []
     cohorts: tuple[CohortName, ...] = ("selection", "sealed_test")
     for cohort_index, cohort in enumerate(cohorts):
@@ -909,18 +860,35 @@ def main() -> None:
                             )
                         )
 
+    scenario_indexes = {scenario: index for index, scenario in enumerate(scenarios)}
+    point_indexes = {point.name: index for index, point in enumerate(points)}
+    raw_records = [
+        _paired_record(
+            outcome,
+            base_seed=args.seed,
+            scenario_indexes=scenario_indexes,
+            point_indexes=point_indexes,
+        )
+        for outcome in outcomes
+    ]
+    paired_evidence_sha = write_paired_records(args.paired_evidence_output, raw_records)
+    if (
+        EXPECTED_PAIRED_EVIDENCE_SHA256 != HASH_PLACEHOLDER
+        and paired_evidence_sha != EXPECTED_PAIRED_EVIDENCE_SHA256
+    ):
+        raise ReplayConfigurationError("paired evidence digest changed from the sealed digest")
+
     by_policy: defaultdict[tuple[CohortName, PolicyName], list[EpisodeOutcome]] = defaultdict(list)
-    by_cell: defaultdict[
-        tuple[CohortName, str, str, PolicyName], list[EpisodeOutcome]
-    ] = defaultdict(list)
+    by_cell: defaultdict[tuple[CohortName, str, str, PolicyName], list[EpisodeOutcome]] = (
+        defaultdict(list)
+    )
     for outcome in outcomes:
         by_policy[(outcome.cohort, outcome.policy)].append(outcome)
-        by_cell[
-            (outcome.cohort, outcome.scenario, outcome.operating_point, outcome.policy)
-        ].append(outcome)
+        by_cell[(outcome.cohort, outcome.scenario, outcome.operating_point, outcome.policy)].append(
+            outcome
+        )
     selection_aggregate = {
-        policy: _round_metrics(_aggregate(by_policy[("selection", policy)]))
-        for policy in POLICIES
+        policy: _round_metrics(_aggregate(by_policy[("selection", policy)])) for policy in POLICIES
     }
     selected: PolicyName = min(
         POLICIES,
@@ -953,26 +921,28 @@ def main() -> None:
     selection_comparison = selection_paired_comparisons.get(selected)
     selected_comparison = sealed_paired_comparisons.get(selected)
     selection_material_improvement = bool(
-        selection_comparison
-        and _passes_paired_promotion_gate(selection_comparison)
+        selection_comparison and _passes_paired_promotion_gate(selection_comparison)
     )
     sealed_material_improvement = bool(
-        selected_comparison
-        and _passes_paired_promotion_gate(selected_comparison)
+        selected_comparison and _passes_paired_promotion_gate(selected_comparison)
     )
-    proxy_material_improvement = (
-        selection_material_improvement and sealed_material_improvement
-    )
+    proxy_material_improvement = selection_material_improvement and sealed_material_improvement
     runtime_policy = _runtime_policy_for(selected, proxy_material_improvement)
     result = {
-        "schemaVersion": "eyesonu-zone-policy-replay-v2",
+        "schemaVersion": "eyesonu-zone-policy-replay-v3",
         "status": "valid",
         "seed": args.seed,
         "episodesPerCellPerCohort": args.episodes_per_cell,
         "pairedEpisodeCount": len(scenarios) * len(points) * args.episodes_per_cell,
         "publicReidEvidence": public_evidence,
+        "pairedOutcomeEvidence": {
+            "artifact": args.paired_evidence_output.as_posix(),
+            "format": "jsonl-zlib-v1",
+            "recordCount": len(raw_records),
+            "sha256": paired_evidence_sha,
+        },
         "topologyReplayEvidence": {
-            "kind": "deterministic Monte Carlo counterfactual proxy",
+            "kind": REPLAY_KIND,
             "projectCctvEvidence": False,
             "synchronizedMultiCameraObservation": False,
             "scenarios": list(scenarios),
@@ -1020,10 +990,7 @@ def main() -> None:
             "selectionPairedIntervalPassed": selection_material_improvement,
             "sealedTestPairedIntervalPassed": sealed_material_improvement,
             "proxyMaterialImprovementOverDeployedConfirmed": proxy_material_improvement,
-            "reason": (
-                "The public ReID artifact is a proxy and the four-zone topology replay is "
-                "simulated; synchronized project-camera counterfactual observations are absent."
-            ),
+            "reason": PROMOTION_REASON,
         },
     }
     args.output.parent.mkdir(parents=True, exist_ok=True)

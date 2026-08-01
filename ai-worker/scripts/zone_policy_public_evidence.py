@@ -4,20 +4,46 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import cast
 
-from zone_policy_result_schema import (
-    JsonScalar,
-    JsonValue,
-    canonical_json_sha256,
-    finite_float,
-    load_json,
-    same_scalar,
-    strict_int,
-)
+if __package__:
+    from scripts.zone_policy_result_schema import (
+        EXPECTED_PUBLIC_REID_CANONICAL_SHA256,
+        JsonScalar,
+        JsonValue,
+        canonical_json_sha256,
+        finite_float,
+        load_json,
+        same_scalar,
+        strict_int,
+    )
+else:
+    from zone_policy_result_schema import (
+        EXPECTED_PUBLIC_REID_CANONICAL_SHA256,
+        JsonScalar,
+        JsonValue,
+        canonical_json_sha256,
+        finite_float,
+        load_json,
+        same_scalar,
+        strict_int,
+    )
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
-PUBLIC_EVIDENCE_ROOT = (
-    REPOSITORY_ROOT / "experiments" / "results" / "evidence"
-).resolve()
+PUBLIC_EVIDENCE_ROOT = (REPOSITORY_ROOT / "experiments" / "results" / "evidence").resolve()
+PUBLIC_EVIDENCE_FIELDS = frozenset(
+    {
+        "artifact",
+        "sha256",
+        "dataset",
+        "sealedTestEvaluationCount",
+        "knownQueries",
+        "distractorQueries",
+        "knownRank1",
+        "knownRecallAt5",
+        "distractorFalseMatchRate",
+        "automaticDecisionAccuracy",
+        "projectCctvEvidence",
+    }
+)
 
 
 def _source_scalar(
@@ -61,8 +87,7 @@ def public_reid_evidence_checks(
             for key in ("known_queries", "distractor_queries")
         )
         and all(
-            (number := finite_float(test_metrics.get(key))) is not None
-            and 0 <= number <= 1
+            (number := finite_float(test_metrics.get(key))) is not None and 0 <= number <= 1
             for key in (
                 "known_rank1",
                 "known_recall_at5",
@@ -72,8 +97,7 @@ def public_reid_evidence_checks(
         )
     )
     source_valid = bool(
-        _source_scalar(source, "schemaVersion")
-        == "prid2011-solider-open-set-v3-summary"
+        _source_scalar(source, "schemaVersion") == "prid2011-solider-open-set-v3-summary"
         and _source_scalar(source, "status") == "valid"
         and _source_scalar(source, "cacheMetadataValidated") is True
         and source_numeric_schema_valid
@@ -89,8 +113,13 @@ def public_reid_evidence_checks(
         "automaticDecisionAccuracy": test_metrics.get("automatic_decision_accuracy"),
         "projectCctvEvidence": False,
     }
-    metrics_match = all(
-        same_scalar(evidence.get(key), value) for key, value in expected_metrics.items()
+    metrics_match = bool(
+        set(evidence) == set(PUBLIC_EVIDENCE_FIELDS)
+        and all(same_scalar(evidence.get(key), value) for key, value in expected_metrics.items())
     )
-    hash_matches = evidence.get("sha256") == canonical_json_sha256(resolved_path)
+    canonical_hash = canonical_json_sha256(resolved_path)
+    hash_matches = bool(
+        canonical_hash == EXPECTED_PUBLIC_REID_CANONICAL_SHA256
+        and evidence.get("sha256") == EXPECTED_PUBLIC_REID_CANONICAL_SHA256
+    )
     return True, source_valid, hash_matches, metrics_match

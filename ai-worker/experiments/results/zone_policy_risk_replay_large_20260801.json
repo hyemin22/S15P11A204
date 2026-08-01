@@ -1,6 +1,12 @@
 {
   "episodesPerCellPerCohort": 500,
   "pairedEpisodeCount": 6000,
+  "pairedOutcomeEvidence": {
+    "artifact": "experiments/results/evidence/zone_policy_paired_outcomes_20260801.jsonl.zlib",
+    "format": "jsonl-zlib-v1",
+    "recordCount": 144000,
+    "sha256": "cb9ab656127bc6d374d7e34f3985722c35f37ba9d235257b16e8993598752f3e"
+  },
   "promotionDecision": {
     "cameraUtilityCausalImprovementConfirmed": false,
     "projectCctvGeneralization85Confirmed": false,
@@ -35,7 +41,7 @@
     "staleProbabilityRevisionRejected": true,
     "trustedRegistryAllowlistRequired": true
   },
-  "schemaVersion": "eyesonu-zone-policy-replay-v2",
+  "schemaVersion": "eyesonu-zone-policy-replay-v3",
   "seed": 20260806,
   "selectedPolicy": "hybrid_eig_0_25",
   "selectedRuntimePolicy": "lr_hmm_posterior_weighted_coverage_eig_tiebreak",
