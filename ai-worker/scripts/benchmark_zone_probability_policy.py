@@ -51,7 +51,8 @@ if __package__:
         JsonValue,
         PolicyName,
         canonical_json_sha256,
-        load_json,
+        canonical_json_sha256_value,
+        parse_json_bytes,
         runtime_policy_implemented,
     )
     from scripts.zone_policy_result_schema import (
@@ -73,7 +74,8 @@ else:
         JsonValue,
         PolicyName,
         canonical_json_sha256,
-        load_json,
+        canonical_json_sha256_value,
+        parse_json_bytes,
         runtime_policy_implemented,
     )
     from zone_policy_result_schema import (
@@ -702,7 +704,10 @@ def _runtime_policy_for(
 
 
 def _public_reid_evidence(path: Path) -> dict[str, str | int | float | bool]:
-    payload = cast(dict[str, JsonValue], load_json(path))
+    source_value = parse_json_bytes(path.read_bytes(), label=f"public ReID evidence {path}")
+    if not isinstance(source_value, dict):
+        raise ReplayConfigurationError("public ReID evidence schema is invalid")
+    payload = source_value
     test = cast(dict[str, JsonValue], payload["testMetrics"])
     sealed_count = payload.get("sealedTestEvaluationCount")
     known_queries = test.get("known_queries")
@@ -735,7 +740,7 @@ def _public_reid_evidence(path: Path) -> dict[str, str | int | float | bool]:
         if not math.isfinite(number) or not 0 <= number <= 1:
             raise ReplayConfigurationError("public ReID evidence metrics are invalid")
         rates[key] = number
-    canonical_hash = _canonical_json_sha256(path)
+    canonical_hash = canonical_json_sha256_value(source_value)
     if canonical_hash != EXPECTED_PUBLIC_REID_CANONICAL_SHA256:
         raise ReplayConfigurationError("public ReID evidence digest is not trusted")
     return {

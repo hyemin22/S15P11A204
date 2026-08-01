@@ -242,36 +242,47 @@ def test_run_receipt_matches_the_tracked_replay_artifacts() -> None:
     repository = Path(__file__).resolve().parents[1]
     replay_path = repository / RESULT_SOURCE
     replay = json.loads(replay_path.read_text(encoding="utf-8"))
-    receipt = json.loads((repository / RECEIPT_SOURCE).read_text(encoding="utf-8"))
+    receipt_value = parse_json_text((repository / RECEIPT_SOURCE).read_text(encoding="utf-8"))
+    assert isinstance(receipt_value, dict)
+    receipt = receipt_value
     canonical = json.dumps(replay, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
 
-    assert receipt["schemaVersion"] == "eyesonu-zone-policy-run-receipts-v1"
-    assert receipt["artifacts"]["pairedEvidenceSha256"] == replay["pairedOutcomeEvidence"]["sha256"]
-    assert (
-        receipt["artifacts"]["replayRawSha256"]
-        == hashlib.sha256(replay_path.read_bytes()).hexdigest()
-    )
-    assert (
-        receipt["artifacts"]["replayCanonicalSha256"]
-        == hashlib.sha256(canonical.encode()).hexdigest()
-    )
-    assert receipt["commandSha256"] == hashlib.sha256(receipt["command"].encode()).hexdigest()
-    command_receipts = {
-        item["sha256"]: item["exactCommandRecorded"] for item in receipt["captureCommandReceipts"]
+    assert set(receipt) == {"schemaVersion", "environment", "runs", "attestationBoundary"}
+    assert receipt["schemaVersion"] == "eyesonu-zone-policy-run-receipts-v2"
+    runs_value = receipt["runs"]
+    assert isinstance(runs_value, list)
+    assert len(runs_value) == 3
+    assert all(isinstance(run, dict) for run in runs_value)
+    runs = cast(list[dict[str, JsonValue]], runs_value)
+    base_run_fields = {
+        "captureId",
+        "commandSha256",
+        "exactCommandRecorded",
+        "durationMilliseconds",
+        "stdoutSha256",
     }
-    assert len(command_receipts) == len(receipt["captureCommandReceipts"]) == 2
-    assert command_receipts[receipt["commandSha256"]] is True
-    assert set(command_receipts.values()) == {False, True}
-    assert all(run["captureCommandSha256"] in command_receipts for run in receipt["runs"])
-    assert [command_receipts[run["captureCommandSha256"]] for run in receipt["runs"]] == [
-        False,
-        False,
-        True,
-    ]
-    assert receipt["commandSha256"] == receipt["runs"][-1]["captureCommandSha256"]
-    assert receipt["artifacts"]["captureId"] == receipt["runs"][-1]["captureId"]
-    assert receipt["artifacts"]["captureOrdinal"] == len(receipt["runs"])
-    assert len({run["captureId"] for run in receipt["runs"]}) == 3
-    assert len({run["stdoutSha256"] for run in receipt["runs"]}) == 1
-    assert all(run["durationMilliseconds"] > 0 for run in receipt["runs"])
-    assert "not an independent protected-CI attestation" in receipt["attestationBoundary"]
+    assert all(set(run) == base_run_fields for run in runs[:2])
+    assert set(runs[-1]) == base_run_fields | {"command", "artifacts"}
+    assert [run["exactCommandRecorded"] for run in runs] == [False, False, True]
+    assert len({cast(str, run["captureId"]) for run in runs}) == len(runs)
+    assert len({cast(str, run["stdoutSha256"]) for run in runs}) == 1
+    assert all(cast(int, run["durationMilliseconds"]) > 0 for run in runs)
+
+    final_run = runs[-1]
+    command = final_run["command"]
+    assert isinstance(command, str)
+    assert final_run["commandSha256"] == hashlib.sha256(command.encode()).hexdigest()
+    artifacts_value = final_run["artifacts"]
+    assert isinstance(artifacts_value, dict)
+    artifacts = artifacts_value
+    assert set(artifacts) == {
+        "pairedEvidenceSha256",
+        "replayRawSha256",
+        "replayCanonicalSha256",
+    }
+    assert artifacts["pairedEvidenceSha256"] == replay["pairedOutcomeEvidence"]["sha256"]
+    assert artifacts["replayRawSha256"] == hashlib.sha256(replay_path.read_bytes()).hexdigest()
+    assert artifacts["replayCanonicalSha256"] == hashlib.sha256(canonical.encode()).hexdigest()
+    attestation_boundary = receipt["attestationBoundary"]
+    assert isinstance(attestation_boundary, str)
+    assert "not an independent protected-CI attestation" in attestation_boundary

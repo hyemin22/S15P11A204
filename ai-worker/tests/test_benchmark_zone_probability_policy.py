@@ -107,9 +107,7 @@ def test_hybrid_policy_weight_changes_camera_choice() -> None:
     )
     response = _response((0.55, 0.30, 0.05, 0.05), ranked)
 
-    utility_focused = benchmark._choose_camera(
-        "hybrid_eig_0_25", response, cameras, frozenset()
-    )
+    utility_focused = benchmark._choose_camera("hybrid_eig_0_25", response, cameras, frozenset())
     information_focused = benchmark._choose_camera(
         "hybrid_eig_0_75", response, cameras, frozenset()
     )
@@ -219,9 +217,7 @@ def test_unimplemented_candidate_never_becomes_generated_runtime_policy() -> Non
         proxy_material_improvement=True,
     )
 
-    assert runtime_policy == (
-        benchmark.RUNTIME_POLICY_IDS["deployed_runtime"]
-    )
+    assert runtime_policy == (benchmark.RUNTIME_POLICY_IDS["deployed_runtime"])
 
 
 def test_public_evidence_hash_is_stable_across_json_line_endings(
@@ -237,3 +233,32 @@ def test_public_evidence_hash_is_stable_across_json_line_endings(
     assert benchmark._canonical_json_sha256(lf_path) == (
         benchmark._canonical_json_sha256(crlf_path)
     )
+
+
+def test_public_reid_evidence_hashes_and_parses_one_snapshot(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    repository = Path(__file__).resolve().parents[1]
+    evidence_path = (
+        repository
+        / "experiments/results/evidence/prid2011_solider_open_set_v3_revalidated_summary.json"
+    )
+    trusted = evidence_path.read_bytes()
+    tampered_payload = json.loads(trusted)
+    tampered_payload["testMetrics"]["known_rank1"] = 0.0
+    tampered = json.dumps(tampered_payload, ensure_ascii=False).encode()
+    original_read_bytes = Path.read_bytes
+    reads = 0
+
+    def alternating_read_bytes(path: Path) -> bytes:
+        nonlocal reads
+        if path.resolve() != evidence_path.resolve():
+            return original_read_bytes(path)
+        reads += 1
+        return tampered if reads == 1 else trusted
+
+    monkeypatch.setattr(Path, "read_bytes", alternating_read_bytes)
+
+    with pytest.raises(benchmark.ReplayConfigurationError, match="digest is not trusted"):
+        benchmark._public_reid_evidence(evidence_path)
+    assert reads == 1
