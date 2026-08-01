@@ -259,14 +259,18 @@ def test_run_receipt_matches_the_tracked_replay_artifacts() -> None:
     command_receipts = {
         item["sha256"]: item["exactCommandRecorded"] for item in receipt["captureCommandReceipts"]
     }
+    assert len(command_receipts) == len(receipt["captureCommandReceipts"]) == 2
     assert command_receipts[receipt["commandSha256"]] is True
     assert set(command_receipts.values()) == {False, True}
     assert all(run["captureCommandSha256"] in command_receipts for run in receipt["runs"])
-    artifact_capture = next(
-        run for run in receipt["runs"] if run["captureId"] == receipt["artifactDigestCaptureId"]
-    )
-    assert command_receipts[artifact_capture["captureCommandSha256"]] is True
-    assert "only to the third capture" in receipt["artifactDigestScope"]
+    assert [command_receipts[run["captureCommandSha256"]] for run in receipt["runs"]] == [
+        False,
+        False,
+        True,
+    ]
+    assert receipt["commandSha256"] == receipt["runs"][-1]["captureCommandSha256"]
+    assert receipt["artifacts"]["captureId"] == receipt["runs"][-1]["captureId"]
+    assert receipt["artifacts"]["captureOrdinal"] == len(receipt["runs"])
     assert len({run["captureId"] for run in receipt["runs"]}) == 3
     assert len({run["stdoutSha256"] for run in receipt["runs"]}) == 1
     assert all(run["durationMilliseconds"] > 0 for run in receipt["runs"])
