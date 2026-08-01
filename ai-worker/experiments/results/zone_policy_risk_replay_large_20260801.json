@@ -1,0 +1,1722 @@
+{
+  "episodesPerCellPerCohort": 500,
+  "pairedEpisodeCount": 6000,
+  "promotionDecision": {
+    "cameraUtilityCausalImprovementConfirmed": false,
+    "projectCctvGeneralization85Confirmed": false,
+    "proxyMaterialImprovementOverDeployedConfirmed": false,
+    "reason": "The public ReID artifact is a proxy and the four-zone topology replay is simulated; synchronized project-camera counterfactual observations are absent."
+  },
+  "publicReidEvidence": {
+    "artifact": "experiments/results/evidence/prid2011_solider_open_set_v3_revalidated_summary.json",
+    "automaticDecisionAccuracy": 0.7903225806451613,
+    "dataset": "PRID2011 public cross-camera proxy",
+    "distractorFalseMatchRate": 0.13513513513513514,
+    "distractorQueries": 148,
+    "knownQueries": 100,
+    "knownRank1": 0.9,
+    "knownRecallAt5": 0.95,
+    "projectCctvEvidence": false,
+    "sealedTestEvaluationCount": 1,
+    "sha256": "2ae983f7d3d124c87f48063c6f00fd313e96e14d8db1f4d04f0d3bb28e342c6c"
+  },
+  "runtimeEvidence": {
+    "execution": "cpu-deterministic-policy-replay",
+    "python": "3.14.6"
+  },
+  "runtimeSafetyContract": {
+    "autoMatchAllowed": false,
+    "crossCameraCorrelationGroupRequired": true,
+    "operatorReviewRequired": true,
+    "probabilityProvenanceRequired": true,
+    "sameTrackEvidenceDeduplicated": true,
+    "staleProbabilityRevisionRejected": true,
+    "trustedRegistryAllowlistRequired": true
+  },
+  "schemaVersion": "eyesonu-zone-policy-replay-v1",
+  "seed": 20260806,
+  "selectedPolicy": "hybrid_eig_0_25",
+  "selectedRuntimePolicy": "lr_hmm_posterior_weighted_coverage_eig_tiebreak",
+  "selectionMetricOrder": [
+    "resolvedWithinBudgetRate descending",
+    "falseZoneActivationRate ascending",
+    "meanScansToResolution ascending"
+  ],
+  "status": "valid",
+  "topologyReplayEvidence": {
+    "kind": "deterministic Monte Carlo counterfactual proxy",
+    "maxScans": 8,
+    "operatingPoints": [
+      {
+        "false_positive_rate": 0.09,
+        "name": "validation_wilson_conservative",
+        "sensitivity": 0.84,
+        "unavailable_rate": 0.1
+      },
+      {
+        "false_positive_rate": 0.15,
+        "name": "degraded_camera",
+        "sensitivity": 0.7,
+        "unavailable_rate": 0.2
+      },
+      {
+        "false_positive_rate": 0.18,
+        "name": "occlusion_stress",
+        "sensitivity": 0.6,
+        "unavailable_rate": 0.25
+      }
+    ],
+    "projectCctvEvidence": false,
+    "scenarios": [
+      "location_certain",
+      "location_uncertain",
+      "currently_inside",
+      "recording_only_or_outside"
+    ],
+    "sealedTestCohort": {
+      "aggregateByPolicy": {
+        "deployed_runtime": {
+          "episodes": 6000,
+          "falseZoneActivationRate": 0.009333,
+          "finalTop1Accuracy": 0.792833,
+          "meanScansToResolution": 4.201667,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.614333
+        },
+        "expected_bayes_accuracy": {
+          "episodes": 6000,
+          "falseZoneActivationRate": 0.009833,
+          "finalTop1Accuracy": 0.7915,
+          "meanScansToResolution": 4.271667,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.600833
+        },
+        "expected_detection": {
+          "episodes": 6000,
+          "falseZoneActivationRate": 0.009833,
+          "finalTop1Accuracy": 0.792,
+          "meanScansToResolution": 4.197167,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.6145
+        },
+        "expected_resolution_0_55": {
+          "episodes": 6000,
+          "falseZoneActivationRate": 0.009,
+          "finalTop1Accuracy": 0.789333,
+          "meanScansToResolution": 4.210667,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.610333
+        },
+        "hybrid_eig_0_25": {
+          "episodes": 6000,
+          "falseZoneActivationRate": 0.009667,
+          "finalTop1Accuracy": 0.794,
+          "meanScansToResolution": 4.201167,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.6145
+        },
+        "hybrid_eig_0_50": {
+          "episodes": 6000,
+          "falseZoneActivationRate": 0.0095,
+          "finalTop1Accuracy": 0.794,
+          "meanScansToResolution": 4.199833,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.614333
+        },
+        "hybrid_eig_0_75": {
+          "episodes": 6000,
+          "falseZoneActivationRate": 0.009667,
+          "finalTop1Accuracy": 0.792167,
+          "meanScansToResolution": 4.202,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.613833
+        },
+        "pure_information_gain": {
+          "episodes": 6000,
+          "falseZoneActivationRate": 0.009833,
+          "finalTop1Accuracy": 0.789333,
+          "meanScansToResolution": 4.205167,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.613333
+        },
+        "risk_adjusted_detection_0_5": {
+          "episodes": 6000,
+          "falseZoneActivationRate": 0.009667,
+          "finalTop1Accuracy": 0.791167,
+          "meanScansToResolution": 4.198,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.614333
+        },
+        "risk_adjusted_detection_1_0": {
+          "episodes": 6000,
+          "falseZoneActivationRate": 0.009667,
+          "finalTop1Accuracy": 0.789167,
+          "meanScansToResolution": 4.1975,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.614667
+        },
+        "risk_adjusted_detection_2_0": {
+          "episodes": 6000,
+          "falseZoneActivationRate": 0.009667,
+          "finalTop1Accuracy": 0.7865,
+          "meanScansToResolution": 4.203833,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.614
+        },
+        "static_representative": {
+          "episodes": 6000,
+          "falseZoneActivationRate": 0.008667,
+          "finalTop1Accuracy": 0.7785,
+          "meanScansToResolution": 4.3075,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.597167
+        }
+      },
+      "byScenarioAndOperatingPoint": {
+        "currently_inside/degraded_camera/deployed_runtime": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.01,
+          "finalTop1Accuracy": 0.886,
+          "meanScansToResolution": 3.072,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.77
+        },
+        "currently_inside/degraded_camera/expected_bayes_accuracy": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.01,
+          "finalTop1Accuracy": 0.894,
+          "meanScansToResolution": 3.306,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.72
+        },
+        "currently_inside/degraded_camera/expected_detection": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.01,
+          "finalTop1Accuracy": 0.888,
+          "meanScansToResolution": 3.084,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.766
+        },
+        "currently_inside/degraded_camera/expected_resolution_0_55": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.01,
+          "finalTop1Accuracy": 0.894,
+          "meanScansToResolution": 3.252,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.742
+        },
+        "currently_inside/degraded_camera/hybrid_eig_0_25": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.01,
+          "finalTop1Accuracy": 0.89,
+          "meanScansToResolution": 3.074,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.772
+        },
+        "currently_inside/degraded_camera/hybrid_eig_0_50": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.01,
+          "finalTop1Accuracy": 0.892,
+          "meanScansToResolution": 3.074,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.77
+        },
+        "currently_inside/degraded_camera/hybrid_eig_0_75": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.01,
+          "finalTop1Accuracy": 0.896,
+          "meanScansToResolution": 3.1,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.766
+        },
+        "currently_inside/degraded_camera/pure_information_gain": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.01,
+          "finalTop1Accuracy": 0.896,
+          "meanScansToResolution": 3.124,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.762
+        },
+        "currently_inside/degraded_camera/risk_adjusted_detection_0_5": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.01,
+          "finalTop1Accuracy": 0.886,
+          "meanScansToResolution": 3.078,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.768
+        },
+        "currently_inside/degraded_camera/risk_adjusted_detection_1_0": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.01,
+          "finalTop1Accuracy": 0.878,
+          "meanScansToResolution": 3.078,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.768
+        },
+        "currently_inside/degraded_camera/risk_adjusted_detection_2_0": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.01,
+          "finalTop1Accuracy": 0.88,
+          "meanScansToResolution": 3.094,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.764
+        },
+        "currently_inside/degraded_camera/static_representative": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.008,
+          "finalTop1Accuracy": 0.88,
+          "meanScansToResolution": 3.316,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.714
+        },
+        "currently_inside/occlusion_stress/deployed_runtime": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.014,
+          "finalTop1Accuracy": 0.814,
+          "meanScansToResolution": 4.252,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.602
+        },
+        "currently_inside/occlusion_stress/expected_bayes_accuracy": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.012,
+          "finalTop1Accuracy": 0.816,
+          "meanScansToResolution": 4.28,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.59
+        },
+        "currently_inside/occlusion_stress/expected_detection": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.012,
+          "finalTop1Accuracy": 0.808,
+          "meanScansToResolution": 4.25,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.602
+        },
+        "currently_inside/occlusion_stress/expected_resolution_0_55": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.014,
+          "finalTop1Accuracy": 0.816,
+          "meanScansToResolution": 4.276,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.592
+        },
+        "currently_inside/occlusion_stress/hybrid_eig_0_25": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.014,
+          "finalTop1Accuracy": 0.808,
+          "meanScansToResolution": 4.252,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.602
+        },
+        "currently_inside/occlusion_stress/hybrid_eig_0_50": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.012,
+          "finalTop1Accuracy": 0.814,
+          "meanScansToResolution": 4.252,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.602
+        },
+        "currently_inside/occlusion_stress/hybrid_eig_0_75": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.012,
+          "finalTop1Accuracy": 0.812,
+          "meanScansToResolution": 4.252,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.602
+        },
+        "currently_inside/occlusion_stress/pure_information_gain": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.012,
+          "finalTop1Accuracy": 0.81,
+          "meanScansToResolution": 4.254,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.602
+        },
+        "currently_inside/occlusion_stress/risk_adjusted_detection_0_5": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.014,
+          "finalTop1Accuracy": 0.804,
+          "meanScansToResolution": 4.254,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.602
+        },
+        "currently_inside/occlusion_stress/risk_adjusted_detection_1_0": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.014,
+          "finalTop1Accuracy": 0.806,
+          "meanScansToResolution": 4.26,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.602
+        },
+        "currently_inside/occlusion_stress/risk_adjusted_detection_2_0": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.014,
+          "finalTop1Accuracy": 0.802,
+          "meanScansToResolution": 4.26,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.602
+        },
+        "currently_inside/occlusion_stress/static_representative": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.012,
+          "finalTop1Accuracy": 0.782,
+          "meanScansToResolution": 4.276,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.592
+        },
+        "currently_inside/validation_wilson_conservative/deployed_runtime": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.002,
+          "finalTop1Accuracy": 0.966,
+          "meanScansToResolution": 1.976,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.914
+        },
+        "currently_inside/validation_wilson_conservative/expected_bayes_accuracy": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.002,
+          "finalTop1Accuracy": 0.972,
+          "meanScansToResolution": 2.178,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.894
+        },
+        "currently_inside/validation_wilson_conservative/expected_detection": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.002,
+          "finalTop1Accuracy": 0.97,
+          "meanScansToResolution": 1.948,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.926
+        },
+        "currently_inside/validation_wilson_conservative/expected_resolution_0_55": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.002,
+          "finalTop1Accuracy": 0.97,
+          "meanScansToResolution": 1.962,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.918
+        },
+        "currently_inside/validation_wilson_conservative/hybrid_eig_0_25": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.002,
+          "finalTop1Accuracy": 0.964,
+          "meanScansToResolution": 1.986,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.914
+        },
+        "currently_inside/validation_wilson_conservative/hybrid_eig_0_50": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.002,
+          "finalTop1Accuracy": 0.958,
+          "meanScansToResolution": 1.952,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.922
+        },
+        "currently_inside/validation_wilson_conservative/hybrid_eig_0_75": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.002,
+          "finalTop1Accuracy": 0.962,
+          "meanScansToResolution": 1.968,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.922
+        },
+        "currently_inside/validation_wilson_conservative/pure_information_gain": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.002,
+          "finalTop1Accuracy": 0.966,
+          "meanScansToResolution": 1.958,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.924
+        },
+        "currently_inside/validation_wilson_conservative/risk_adjusted_detection_0_5": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.002,
+          "finalTop1Accuracy": 0.97,
+          "meanScansToResolution": 1.944,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.928
+        },
+        "currently_inside/validation_wilson_conservative/risk_adjusted_detection_1_0": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.002,
+          "finalTop1Accuracy": 0.97,
+          "meanScansToResolution": 1.948,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.926
+        },
+        "currently_inside/validation_wilson_conservative/risk_adjusted_detection_2_0": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.002,
+          "finalTop1Accuracy": 0.962,
+          "meanScansToResolution": 1.962,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.922
+        },
+        "currently_inside/validation_wilson_conservative/static_representative": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.002,
+          "finalTop1Accuracy": 0.964,
+          "meanScansToResolution": 2.226,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.884
+        },
+        "location_certain/degraded_camera/deployed_runtime": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.008,
+          "finalTop1Accuracy": 0.962,
+          "meanScansToResolution": 1.446,
+          "p95ScansToResolution": 6.0,
+          "resolvedWithinBudgetRate": 0.954
+        },
+        "location_certain/degraded_camera/expected_bayes_accuracy": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.01,
+          "finalTop1Accuracy": 0.962,
+          "meanScansToResolution": 1.444,
+          "p95ScansToResolution": 5.0,
+          "resolvedWithinBudgetRate": 0.956
+        },
+        "location_certain/degraded_camera/expected_detection": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.01,
+          "finalTop1Accuracy": 0.962,
+          "meanScansToResolution": 1.42,
+          "p95ScansToResolution": 3.0,
+          "resolvedWithinBudgetRate": 0.954
+        },
+        "location_certain/degraded_camera/expected_resolution_0_55": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.01,
+          "finalTop1Accuracy": 0.948,
+          "meanScansToResolution": 1.408,
+          "p95ScansToResolution": 3.0,
+          "resolvedWithinBudgetRate": 0.952
+        },
+        "location_certain/degraded_camera/hybrid_eig_0_25": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.008,
+          "finalTop1Accuracy": 0.962,
+          "meanScansToResolution": 1.434,
+          "p95ScansToResolution": 6.0,
+          "resolvedWithinBudgetRate": 0.954
+        },
+        "location_certain/degraded_camera/hybrid_eig_0_50": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.008,
+          "finalTop1Accuracy": 0.962,
+          "meanScansToResolution": 1.43,
+          "p95ScansToResolution": 6.0,
+          "resolvedWithinBudgetRate": 0.954
+        },
+        "location_certain/degraded_camera/hybrid_eig_0_75": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.01,
+          "finalTop1Accuracy": 0.962,
+          "meanScansToResolution": 1.416,
+          "p95ScansToResolution": 3.0,
+          "resolvedWithinBudgetRate": 0.954
+        },
+        "location_certain/degraded_camera/pure_information_gain": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.01,
+          "finalTop1Accuracy": 0.962,
+          "meanScansToResolution": 1.422,
+          "p95ScansToResolution": 3.0,
+          "resolvedWithinBudgetRate": 0.954
+        },
+        "location_certain/degraded_camera/risk_adjusted_detection_0_5": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.01,
+          "finalTop1Accuracy": 0.962,
+          "meanScansToResolution": 1.422,
+          "p95ScansToResolution": 4.0,
+          "resolvedWithinBudgetRate": 0.954
+        },
+        "location_certain/degraded_camera/risk_adjusted_detection_1_0": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.01,
+          "finalTop1Accuracy": 0.962,
+          "meanScansToResolution": 1.42,
+          "p95ScansToResolution": 4.0,
+          "resolvedWithinBudgetRate": 0.954
+        },
+        "location_certain/degraded_camera/risk_adjusted_detection_2_0": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.01,
+          "finalTop1Accuracy": 0.962,
+          "meanScansToResolution": 1.422,
+          "p95ScansToResolution": 4.0,
+          "resolvedWithinBudgetRate": 0.954
+        },
+        "location_certain/degraded_camera/static_representative": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.006,
+          "finalTop1Accuracy": 0.954,
+          "meanScansToResolution": 1.51,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.948
+        },
+        "location_certain/occlusion_stress/deployed_runtime": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.024,
+          "finalTop1Accuracy": 0.934,
+          "meanScansToResolution": 1.672,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.926
+        },
+        "location_certain/occlusion_stress/expected_bayes_accuracy": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.024,
+          "finalTop1Accuracy": 0.934,
+          "meanScansToResolution": 1.706,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.918
+        },
+        "location_certain/occlusion_stress/expected_detection": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.024,
+          "finalTop1Accuracy": 0.934,
+          "meanScansToResolution": 1.672,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.922
+        },
+        "location_certain/occlusion_stress/expected_resolution_0_55": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.024,
+          "finalTop1Accuracy": 0.934,
+          "meanScansToResolution": 1.602,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.93
+        },
+        "location_certain/occlusion_stress/hybrid_eig_0_25": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.024,
+          "finalTop1Accuracy": 0.934,
+          "meanScansToResolution": 1.67,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.924
+        },
+        "location_certain/occlusion_stress/hybrid_eig_0_50": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.024,
+          "finalTop1Accuracy": 0.934,
+          "meanScansToResolution": 1.676,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.922
+        },
+        "location_certain/occlusion_stress/hybrid_eig_0_75": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.024,
+          "finalTop1Accuracy": 0.934,
+          "meanScansToResolution": 1.676,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.922
+        },
+        "location_certain/occlusion_stress/pure_information_gain": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.024,
+          "finalTop1Accuracy": 0.934,
+          "meanScansToResolution": 1.672,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.922
+        },
+        "location_certain/occlusion_stress/risk_adjusted_detection_0_5": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.022,
+          "finalTop1Accuracy": 0.934,
+          "meanScansToResolution": 1.684,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.92
+        },
+        "location_certain/occlusion_stress/risk_adjusted_detection_1_0": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.022,
+          "finalTop1Accuracy": 0.934,
+          "meanScansToResolution": 1.676,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.922
+        },
+        "location_certain/occlusion_stress/risk_adjusted_detection_2_0": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.022,
+          "finalTop1Accuracy": 0.934,
+          "meanScansToResolution": 1.66,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.924
+        },
+        "location_certain/occlusion_stress/static_representative": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.022,
+          "finalTop1Accuracy": 0.932,
+          "meanScansToResolution": 1.786,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.918
+        },
+        "location_certain/validation_wilson_conservative/deployed_runtime": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.004,
+          "finalTop1Accuracy": 0.982,
+          "meanScansToResolution": 1.236,
+          "p95ScansToResolution": 2.0,
+          "resolvedWithinBudgetRate": 0.98
+        },
+        "location_certain/validation_wilson_conservative/expected_bayes_accuracy": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.006,
+          "finalTop1Accuracy": 0.984,
+          "meanScansToResolution": 1.226,
+          "p95ScansToResolution": 2.0,
+          "resolvedWithinBudgetRate": 0.982
+        },
+        "location_certain/validation_wilson_conservative/expected_detection": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.006,
+          "finalTop1Accuracy": 0.984,
+          "meanScansToResolution": 1.256,
+          "p95ScansToResolution": 2.0,
+          "resolvedWithinBudgetRate": 0.98
+        },
+        "location_certain/validation_wilson_conservative/expected_resolution_0_55": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.002,
+          "finalTop1Accuracy": 0.982,
+          "meanScansToResolution": 1.222,
+          "p95ScansToResolution": 1.0,
+          "resolvedWithinBudgetRate": 0.98
+        },
+        "location_certain/validation_wilson_conservative/hybrid_eig_0_25": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.006,
+          "finalTop1Accuracy": 0.986,
+          "meanScansToResolution": 1.238,
+          "p95ScansToResolution": 2.0,
+          "resolvedWithinBudgetRate": 0.98
+        },
+        "location_certain/validation_wilson_conservative/hybrid_eig_0_50": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.006,
+          "finalTop1Accuracy": 0.986,
+          "meanScansToResolution": 1.256,
+          "p95ScansToResolution": 2.0,
+          "resolvedWithinBudgetRate": 0.98
+        },
+        "location_certain/validation_wilson_conservative/hybrid_eig_0_75": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.006,
+          "finalTop1Accuracy": 0.986,
+          "meanScansToResolution": 1.248,
+          "p95ScansToResolution": 2.0,
+          "resolvedWithinBudgetRate": 0.98
+        },
+        "location_certain/validation_wilson_conservative/pure_information_gain": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.006,
+          "finalTop1Accuracy": 0.986,
+          "meanScansToResolution": 1.256,
+          "p95ScansToResolution": 2.0,
+          "resolvedWithinBudgetRate": 0.98
+        },
+        "location_certain/validation_wilson_conservative/risk_adjusted_detection_0_5": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.004,
+          "finalTop1Accuracy": 0.984,
+          "meanScansToResolution": 1.26,
+          "p95ScansToResolution": 2.0,
+          "resolvedWithinBudgetRate": 0.98
+        },
+        "location_certain/validation_wilson_conservative/risk_adjusted_detection_1_0": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.004,
+          "finalTop1Accuracy": 0.984,
+          "meanScansToResolution": 1.262,
+          "p95ScansToResolution": 2.0,
+          "resolvedWithinBudgetRate": 0.98
+        },
+        "location_certain/validation_wilson_conservative/risk_adjusted_detection_2_0": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.004,
+          "finalTop1Accuracy": 0.984,
+          "meanScansToResolution": 1.258,
+          "p95ScansToResolution": 2.0,
+          "resolvedWithinBudgetRate": 0.982
+        },
+        "location_certain/validation_wilson_conservative/static_representative": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.004,
+          "finalTop1Accuracy": 0.982,
+          "meanScansToResolution": 1.34,
+          "p95ScansToResolution": 3.0,
+          "resolvedWithinBudgetRate": 0.974
+        },
+        "location_uncertain/degraded_camera/deployed_runtime": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.01,
+          "finalTop1Accuracy": 0.712,
+          "meanScansToResolution": 4.43,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.59
+        },
+        "location_uncertain/degraded_camera/expected_bayes_accuracy": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.012,
+          "finalTop1Accuracy": 0.708,
+          "meanScansToResolution": 4.596,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.552
+        },
+        "location_uncertain/degraded_camera/expected_detection": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.01,
+          "finalTop1Accuracy": 0.706,
+          "meanScansToResolution": 4.446,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.586
+        },
+        "location_uncertain/degraded_camera/expected_resolution_0_55": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.01,
+          "finalTop1Accuracy": 0.708,
+          "meanScansToResolution": 4.548,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.578
+        },
+        "location_uncertain/degraded_camera/hybrid_eig_0_25": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.01,
+          "finalTop1Accuracy": 0.712,
+          "meanScansToResolution": 4.426,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.59
+        },
+        "location_uncertain/degraded_camera/hybrid_eig_0_50": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.01,
+          "finalTop1Accuracy": 0.72,
+          "meanScansToResolution": 4.43,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.586
+        },
+        "location_uncertain/degraded_camera/hybrid_eig_0_75": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.01,
+          "finalTop1Accuracy": 0.71,
+          "meanScansToResolution": 4.454,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.586
+        },
+        "location_uncertain/degraded_camera/pure_information_gain": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.01,
+          "finalTop1Accuracy": 0.694,
+          "meanScansToResolution": 4.452,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.586
+        },
+        "location_uncertain/degraded_camera/risk_adjusted_detection_0_5": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.01,
+          "finalTop1Accuracy": 0.7,
+          "meanScansToResolution": 4.446,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.586
+        },
+        "location_uncertain/degraded_camera/risk_adjusted_detection_1_0": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.01,
+          "finalTop1Accuracy": 0.696,
+          "meanScansToResolution": 4.448,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.586
+        },
+        "location_uncertain/degraded_camera/risk_adjusted_detection_2_0": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.01,
+          "finalTop1Accuracy": 0.678,
+          "meanScansToResolution": 4.468,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.588
+        },
+        "location_uncertain/degraded_camera/static_representative": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.016,
+          "finalTop1Accuracy": 0.68,
+          "meanScansToResolution": 4.596,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.554
+        },
+        "location_uncertain/occlusion_stress/deployed_runtime": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.016,
+          "finalTop1Accuracy": 0.648,
+          "meanScansToResolution": 5.066,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.494
+        },
+        "location_uncertain/occlusion_stress/expected_bayes_accuracy": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.016,
+          "finalTop1Accuracy": 0.646,
+          "meanScansToResolution": 5.08,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.49
+        },
+        "location_uncertain/occlusion_stress/expected_detection": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.016,
+          "finalTop1Accuracy": 0.638,
+          "meanScansToResolution": 5.066,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.494
+        },
+        "location_uncertain/occlusion_stress/expected_resolution_0_55": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.014,
+          "finalTop1Accuracy": 0.644,
+          "meanScansToResolution": 5.08,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.49
+        },
+        "location_uncertain/occlusion_stress/hybrid_eig_0_25": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.016,
+          "finalTop1Accuracy": 0.652,
+          "meanScansToResolution": 5.066,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.494
+        },
+        "location_uncertain/occlusion_stress/hybrid_eig_0_50": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.016,
+          "finalTop1Accuracy": 0.648,
+          "meanScansToResolution": 5.068,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.494
+        },
+        "location_uncertain/occlusion_stress/hybrid_eig_0_75": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.016,
+          "finalTop1Accuracy": 0.638,
+          "meanScansToResolution": 5.072,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.492
+        },
+        "location_uncertain/occlusion_stress/pure_information_gain": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.016,
+          "finalTop1Accuracy": 0.626,
+          "meanScansToResolution": 5.072,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.492
+        },
+        "location_uncertain/occlusion_stress/risk_adjusted_detection_0_5": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.016,
+          "finalTop1Accuracy": 0.642,
+          "meanScansToResolution": 5.066,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.494
+        },
+        "location_uncertain/occlusion_stress/risk_adjusted_detection_1_0": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.016,
+          "finalTop1Accuracy": 0.628,
+          "meanScansToResolution": 5.064,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.494
+        },
+        "location_uncertain/occlusion_stress/risk_adjusted_detection_2_0": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.016,
+          "finalTop1Accuracy": 0.628,
+          "meanScansToResolution": 5.064,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.494
+        },
+        "location_uncertain/occlusion_stress/static_representative": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.014,
+          "finalTop1Accuracy": 0.634,
+          "meanScansToResolution": 5.078,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.492
+        },
+        "location_uncertain/validation_wilson_conservative/deployed_runtime": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.01,
+          "finalTop1Accuracy": 0.806,
+          "meanScansToResolution": 3.384,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.738
+        },
+        "location_uncertain/validation_wilson_conservative/expected_bayes_accuracy": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.01,
+          "finalTop1Accuracy": 0.784,
+          "meanScansToResolution": 3.54,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.706
+        },
+        "location_uncertain/validation_wilson_conservative/expected_detection": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.012,
+          "finalTop1Accuracy": 0.808,
+          "meanScansToResolution": 3.358,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.738
+        },
+        "location_uncertain/validation_wilson_conservative/expected_resolution_0_55": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.008,
+          "finalTop1Accuracy": 0.782,
+          "meanScansToResolution": 3.362,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.73
+        },
+        "location_uncertain/validation_wilson_conservative/hybrid_eig_0_25": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.012,
+          "finalTop1Accuracy": 0.812,
+          "meanScansToResolution": 3.374,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.74
+        },
+        "location_uncertain/validation_wilson_conservative/hybrid_eig_0_50": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.012,
+          "finalTop1Accuracy": 0.804,
+          "meanScansToResolution": 3.364,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.738
+        },
+        "location_uncertain/validation_wilson_conservative/hybrid_eig_0_75": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.012,
+          "finalTop1Accuracy": 0.8,
+          "meanScansToResolution": 3.362,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.736
+        },
+        "location_uncertain/validation_wilson_conservative/pure_information_gain": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.012,
+          "finalTop1Accuracy": 0.798,
+          "meanScansToResolution": 3.37,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.732
+        },
+        "location_uncertain/validation_wilson_conservative/risk_adjusted_detection_0_5": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.012,
+          "finalTop1Accuracy": 0.808,
+          "meanScansToResolution": 3.354,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.736
+        },
+        "location_uncertain/validation_wilson_conservative/risk_adjusted_detection_1_0": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.012,
+          "finalTop1Accuracy": 0.808,
+          "meanScansToResolution": 3.356,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.736
+        },
+        "location_uncertain/validation_wilson_conservative/risk_adjusted_detection_2_0": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.012,
+          "finalTop1Accuracy": 0.804,
+          "meanScansToResolution": 3.37,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.73
+        },
+        "location_uncertain/validation_wilson_conservative/static_representative": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.006,
+          "finalTop1Accuracy": 0.764,
+          "meanScansToResolution": 3.562,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.71
+        },
+        "recording_only_or_outside/degraded_camera/deployed_runtime": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.004,
+          "finalTop1Accuracy": 0.592,
+          "meanScansToResolution": 7.996,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.128
+        },
+        "recording_only_or_outside/degraded_camera/expected_bayes_accuracy": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.004,
+          "finalTop1Accuracy": 0.592,
+          "meanScansToResolution": 7.996,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.126
+        },
+        "recording_only_or_outside/degraded_camera/expected_detection": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.004,
+          "finalTop1Accuracy": 0.592,
+          "meanScansToResolution": 7.974,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.132
+        },
+        "recording_only_or_outside/degraded_camera/expected_resolution_0_55": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.004,
+          "finalTop1Accuracy": 0.594,
+          "meanScansToResolution": 7.972,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.132
+        },
+        "recording_only_or_outside/degraded_camera/hybrid_eig_0_25": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.004,
+          "finalTop1Accuracy": 0.592,
+          "meanScansToResolution": 7.996,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.13
+        },
+        "recording_only_or_outside/degraded_camera/hybrid_eig_0_50": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.004,
+          "finalTop1Accuracy": 0.594,
+          "meanScansToResolution": 7.996,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.13
+        },
+        "recording_only_or_outside/degraded_camera/hybrid_eig_0_75": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.004,
+          "finalTop1Accuracy": 0.594,
+          "meanScansToResolution": 7.976,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.132
+        },
+        "recording_only_or_outside/degraded_camera/pure_information_gain": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.004,
+          "finalTop1Accuracy": 0.594,
+          "meanScansToResolution": 7.976,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.132
+        },
+        "recording_only_or_outside/degraded_camera/risk_adjusted_detection_0_5": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.004,
+          "finalTop1Accuracy": 0.592,
+          "meanScansToResolution": 7.976,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.13
+        },
+        "recording_only_or_outside/degraded_camera/risk_adjusted_detection_1_0": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.004,
+          "finalTop1Accuracy": 0.592,
+          "meanScansToResolution": 7.968,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.132
+        },
+        "recording_only_or_outside/degraded_camera/risk_adjusted_detection_2_0": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.004,
+          "finalTop1Accuracy": 0.592,
+          "meanScansToResolution": 7.968,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.132
+        },
+        "recording_only_or_outside/degraded_camera/static_representative": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.004,
+          "finalTop1Accuracy": 0.592,
+          "meanScansToResolution": 8.024,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.124
+        },
+        "recording_only_or_outside/occlusion_stress/deployed_runtime": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.004,
+          "finalTop1Accuracy": 0.54,
+          "meanScansToResolution": 8.27,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.092
+        },
+        "recording_only_or_outside/occlusion_stress/expected_bayes_accuracy": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.006,
+          "finalTop1Accuracy": 0.532,
+          "meanScansToResolution": 8.28,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.092
+        },
+        "recording_only_or_outside/occlusion_stress/expected_detection": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.006,
+          "finalTop1Accuracy": 0.54,
+          "meanScansToResolution": 8.27,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.092
+        },
+        "recording_only_or_outside/occlusion_stress/expected_resolution_0_55": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.006,
+          "finalTop1Accuracy": 0.532,
+          "meanScansToResolution": 8.254,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.094
+        },
+        "recording_only_or_outside/occlusion_stress/hybrid_eig_0_25": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.004,
+          "finalTop1Accuracy": 0.54,
+          "meanScansToResolution": 8.268,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.092
+        },
+        "recording_only_or_outside/occlusion_stress/hybrid_eig_0_50": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.004,
+          "finalTop1Accuracy": 0.54,
+          "meanScansToResolution": 8.268,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.092
+        },
+        "recording_only_or_outside/occlusion_stress/hybrid_eig_0_75": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.004,
+          "finalTop1Accuracy": 0.54,
+          "meanScansToResolution": 8.268,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.092
+        },
+        "recording_only_or_outside/occlusion_stress/pure_information_gain": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.006,
+          "finalTop1Accuracy": 0.536,
+          "meanScansToResolution": 8.272,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.092
+        },
+        "recording_only_or_outside/occlusion_stress/risk_adjusted_detection_0_5": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.006,
+          "finalTop1Accuracy": 0.54,
+          "meanScansToResolution": 8.27,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.092
+        },
+        "recording_only_or_outside/occlusion_stress/risk_adjusted_detection_1_0": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.006,
+          "finalTop1Accuracy": 0.54,
+          "meanScansToResolution": 8.27,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.092
+        },
+        "recording_only_or_outside/occlusion_stress/risk_adjusted_detection_2_0": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.006,
+          "finalTop1Accuracy": 0.54,
+          "meanScansToResolution": 8.27,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.092
+        },
+        "recording_only_or_outside/occlusion_stress/static_representative": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.004,
+          "finalTop1Accuracy": 0.526,
+          "meanScansToResolution": 8.278,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.092
+        },
+        "recording_only_or_outside/validation_wilson_conservative/deployed_runtime": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.006,
+          "finalTop1Accuracy": 0.672,
+          "meanScansToResolution": 7.62,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.184
+        },
+        "recording_only_or_outside/validation_wilson_conservative/expected_bayes_accuracy": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.006,
+          "finalTop1Accuracy": 0.674,
+          "meanScansToResolution": 7.628,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.184
+        },
+        "recording_only_or_outside/validation_wilson_conservative/expected_detection": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.006,
+          "finalTop1Accuracy": 0.674,
+          "meanScansToResolution": 7.622,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.182
+        },
+        "recording_only_or_outside/validation_wilson_conservative/expected_resolution_0_55": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.004,
+          "finalTop1Accuracy": 0.668,
+          "meanScansToResolution": 7.59,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.186
+        },
+        "recording_only_or_outside/validation_wilson_conservative/hybrid_eig_0_25": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.006,
+          "finalTop1Accuracy": 0.676,
+          "meanScansToResolution": 7.63,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.182
+        },
+        "recording_only_or_outside/validation_wilson_conservative/hybrid_eig_0_50": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.006,
+          "finalTop1Accuracy": 0.676,
+          "meanScansToResolution": 7.632,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.182
+        },
+        "recording_only_or_outside/validation_wilson_conservative/hybrid_eig_0_75": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.006,
+          "finalTop1Accuracy": 0.672,
+          "meanScansToResolution": 7.632,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.182
+        },
+        "recording_only_or_outside/validation_wilson_conservative/pure_information_gain": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.006,
+          "finalTop1Accuracy": 0.67,
+          "meanScansToResolution": 7.634,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.182
+        },
+        "recording_only_or_outside/validation_wilson_conservative/risk_adjusted_detection_0_5": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.006,
+          "finalTop1Accuracy": 0.672,
+          "meanScansToResolution": 7.622,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.182
+        },
+        "recording_only_or_outside/validation_wilson_conservative/risk_adjusted_detection_1_0": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.006,
+          "finalTop1Accuracy": 0.672,
+          "meanScansToResolution": 7.62,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.184
+        },
+        "recording_only_or_outside/validation_wilson_conservative/risk_adjusted_detection_2_0": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.006,
+          "finalTop1Accuracy": 0.672,
+          "meanScansToResolution": 7.65,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.184
+        },
+        "recording_only_or_outside/validation_wilson_conservative/static_representative": {
+          "episodes": 500,
+          "falseZoneActivationRate": 0.006,
+          "finalTop1Accuracy": 0.652,
+          "meanScansToResolution": 7.698,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.164
+        }
+      },
+      "pairedComparisonsAgainstDeployed": {
+        "expected_bayes_accuracy": {
+          "falseZoneActivationRate": {
+            "delta": 0.0005,
+            "delta95Lower": -0.00048,
+            "delta95Upper": 0.00148,
+            "includesZero": true
+          },
+          "finalTop1Accuracy": {
+            "delta": -0.001333,
+            "delta95Lower": -0.005199,
+            "delta95Upper": 0.002532,
+            "includesZero": true
+          },
+          "meanScansToResolution": {
+            "delta": 0.07,
+            "delta95Lower": 0.052779,
+            "delta95Upper": 0.087221,
+            "includesZero": false
+          },
+          "resolvedWithinBudgetRate": {
+            "delta": -0.0135,
+            "delta95Lower": -0.016925,
+            "delta95Upper": -0.010075,
+            "includesZero": false
+          }
+        },
+        "expected_detection": {
+          "falseZoneActivationRate": {
+            "delta": 0.0005,
+            "delta95Lower": -0.000364,
+            "delta95Upper": 0.001364,
+            "includesZero": true
+          },
+          "finalTop1Accuracy": {
+            "delta": -0.000833,
+            "delta95Lower": -0.003984,
+            "delta95Upper": 0.002317,
+            "includesZero": true
+          },
+          "meanScansToResolution": {
+            "delta": -0.0045,
+            "delta95Lower": -0.014918,
+            "delta95Upper": 0.005918,
+            "includesZero": true
+          },
+          "resolvedWithinBudgetRate": {
+            "delta": 0.000167,
+            "delta95Lower": -0.001652,
+            "delta95Upper": 0.001986,
+            "includesZero": true
+          }
+        },
+        "expected_resolution_0_55": {
+          "falseZoneActivationRate": {
+            "delta": -0.000333,
+            "delta95Lower": -0.001366,
+            "delta95Upper": 0.0007,
+            "includesZero": true
+          },
+          "finalTop1Accuracy": {
+            "delta": -0.0035,
+            "delta95Lower": -0.007487,
+            "delta95Upper": 0.000487,
+            "includesZero": true
+          },
+          "meanScansToResolution": {
+            "delta": 0.009,
+            "delta95Lower": -0.006673,
+            "delta95Upper": 0.024673,
+            "includesZero": true
+          },
+          "resolvedWithinBudgetRate": {
+            "delta": -0.004,
+            "delta95Lower": -0.00692,
+            "delta95Upper": -0.00108,
+            "includesZero": false
+          }
+        },
+        "hybrid_eig_0_25": {
+          "falseZoneActivationRate": {
+            "delta": 0.000333,
+            "delta95Lower": -0.000129,
+            "delta95Upper": 0.000795,
+            "includesZero": true
+          },
+          "finalTop1Accuracy": {
+            "delta": 0.001167,
+            "delta95Lower": -0.000925,
+            "delta95Upper": 0.003258,
+            "includesZero": true
+          },
+          "meanScansToResolution": {
+            "delta": -0.0005,
+            "delta95Lower": -0.005062,
+            "delta95Upper": 0.004062,
+            "includesZero": true
+          },
+          "resolvedWithinBudgetRate": {
+            "delta": 0.000167,
+            "delta95Lower": -0.000698,
+            "delta95Upper": 0.001031,
+            "includesZero": true
+          }
+        },
+        "hybrid_eig_0_50": {
+          "falseZoneActivationRate": {
+            "delta": 0.000167,
+            "delta95Lower": -0.000399,
+            "delta95Upper": 0.000733,
+            "includesZero": true
+          },
+          "finalTop1Accuracy": {
+            "delta": 0.001167,
+            "delta95Lower": -0.001773,
+            "delta95Upper": 0.004107,
+            "includesZero": true
+          },
+          "meanScansToResolution": {
+            "delta": -0.001833,
+            "delta95Lower": -0.009204,
+            "delta95Upper": 0.005537,
+            "includesZero": true
+          },
+          "resolvedWithinBudgetRate": {
+            "delta": 0.0,
+            "delta95Lower": -0.001532,
+            "delta95Upper": 0.001532,
+            "includesZero": true
+          }
+        },
+        "hybrid_eig_0_75": {
+          "falseZoneActivationRate": {
+            "delta": 0.000333,
+            "delta95Lower": -0.00032,
+            "delta95Upper": 0.000987,
+            "includesZero": true
+          },
+          "finalTop1Accuracy": {
+            "delta": -0.000667,
+            "delta95Lower": -0.004124,
+            "delta95Upper": 0.002791,
+            "includesZero": true
+          },
+          "meanScansToResolution": {
+            "delta": 0.000333,
+            "delta95Lower": -0.009715,
+            "delta95Upper": 0.010381,
+            "includesZero": true
+          },
+          "resolvedWithinBudgetRate": {
+            "delta": -0.0005,
+            "delta95Lower": -0.002433,
+            "delta95Upper": 0.001433,
+            "includesZero": true
+          }
+        },
+        "pure_information_gain": {
+          "falseZoneActivationRate": {
+            "delta": 0.0005,
+            "delta95Lower": -0.000364,
+            "delta95Upper": 0.001364,
+            "includesZero": true
+          },
+          "finalTop1Accuracy": {
+            "delta": -0.0035,
+            "delta95Lower": -0.007323,
+            "delta95Upper": 0.000323,
+            "includesZero": true
+          },
+          "meanScansToResolution": {
+            "delta": 0.0035,
+            "delta95Lower": -0.007181,
+            "delta95Upper": 0.014181,
+            "includesZero": true
+          },
+          "resolvedWithinBudgetRate": {
+            "delta": -0.001,
+            "delta95Lower": -0.003066,
+            "delta95Upper": 0.001066,
+            "includesZero": true
+          }
+        },
+        "risk_adjusted_detection_0_5": {
+          "falseZoneActivationRate": {
+            "delta": 0.000333,
+            "delta95Lower": -0.000591,
+            "delta95Upper": 0.001257,
+            "includesZero": true
+          },
+          "finalTop1Accuracy": {
+            "delta": -0.001667,
+            "delta95Lower": -0.004867,
+            "delta95Upper": 0.001534,
+            "includesZero": true
+          },
+          "meanScansToResolution": {
+            "delta": -0.003667,
+            "delta95Lower": -0.014393,
+            "delta95Upper": 0.007059,
+            "includesZero": true
+          },
+          "resolvedWithinBudgetRate": {
+            "delta": 0.0,
+            "delta95Lower": -0.001789,
+            "delta95Upper": 0.001789,
+            "includesZero": true
+          }
+        },
+        "risk_adjusted_detection_1_0": {
+          "falseZoneActivationRate": {
+            "delta": 0.000333,
+            "delta95Lower": -0.000591,
+            "delta95Upper": 0.001257,
+            "includesZero": true
+          },
+          "finalTop1Accuracy": {
+            "delta": -0.003667,
+            "delta95Lower": -0.007667,
+            "delta95Upper": 0.000333,
+            "includesZero": true
+          },
+          "meanScansToResolution": {
+            "delta": -0.004167,
+            "delta95Lower": -0.014798,
+            "delta95Upper": 0.006464,
+            "includesZero": true
+          },
+          "resolvedWithinBudgetRate": {
+            "delta": 0.000333,
+            "delta95Lower": -0.001456,
+            "delta95Upper": 0.002123,
+            "includesZero": true
+          }
+        },
+        "risk_adjusted_detection_2_0": {
+          "falseZoneActivationRate": {
+            "delta": 0.000333,
+            "delta95Lower": -0.000591,
+            "delta95Upper": 0.001257,
+            "includesZero": true
+          },
+          "finalTop1Accuracy": {
+            "delta": -0.006333,
+            "delta95Lower": -0.010881,
+            "delta95Upper": -0.001786,
+            "includesZero": false
+          },
+          "meanScansToResolution": {
+            "delta": 0.002167,
+            "delta95Lower": -0.010217,
+            "delta95Upper": 0.014551,
+            "includesZero": true
+          },
+          "resolvedWithinBudgetRate": {
+            "delta": -0.000333,
+            "delta95Lower": -0.002238,
+            "delta95Upper": 0.001572,
+            "includesZero": true
+          }
+        },
+        "static_representative": {
+          "falseZoneActivationRate": {
+            "delta": -0.000667,
+            "delta95Lower": -0.002332,
+            "delta95Upper": 0.000999,
+            "includesZero": true
+          },
+          "finalTop1Accuracy": {
+            "delta": -0.014333,
+            "delta95Lower": -0.019403,
+            "delta95Upper": -0.009264,
+            "includesZero": false
+          },
+          "meanScansToResolution": {
+            "delta": 0.105833,
+            "delta95Lower": 0.085679,
+            "delta95Upper": 0.125987,
+            "includesZero": false
+          },
+          "resolvedWithinBudgetRate": {
+            "delta": -0.017167,
+            "delta95Lower": -0.020881,
+            "delta95Upper": -0.013453,
+            "includesZero": false
+          }
+        }
+      },
+      "seedOffset": 10000000
+    },
+    "selectionCohort": {
+      "aggregateByPolicy": {
+        "deployed_runtime": {
+          "episodes": 6000,
+          "falseZoneActivationRate": 0.008167,
+          "finalTop1Accuracy": 0.801333,
+          "meanScansToResolution": 4.132333,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.622833
+        },
+        "expected_bayes_accuracy": {
+          "episodes": 6000,
+          "falseZoneActivationRate": 0.008167,
+          "finalTop1Accuracy": 0.801333,
+          "meanScansToResolution": 4.200167,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.609167
+        },
+        "expected_detection": {
+          "episodes": 6000,
+          "falseZoneActivationRate": 0.008333,
+          "finalTop1Accuracy": 0.802667,
+          "meanScansToResolution": 4.125667,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.622667
+        },
+        "expected_resolution_0_55": {
+          "episodes": 6000,
+          "falseZoneActivationRate": 0.007667,
+          "finalTop1Accuracy": 0.801,
+          "meanScansToResolution": 4.1325,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.618333
+        },
+        "hybrid_eig_0_25": {
+          "episodes": 6000,
+          "falseZoneActivationRate": 0.008167,
+          "finalTop1Accuracy": 0.799833,
+          "meanScansToResolution": 4.129833,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.623
+        },
+        "hybrid_eig_0_50": {
+          "episodes": 6000,
+          "falseZoneActivationRate": 0.008333,
+          "finalTop1Accuracy": 0.800833,
+          "meanScansToResolution": 4.126833,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.6225
+        },
+        "hybrid_eig_0_75": {
+          "episodes": 6000,
+          "falseZoneActivationRate": 0.008167,
+          "finalTop1Accuracy": 0.800833,
+          "meanScansToResolution": 4.129,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.6225
+        },
+        "pure_information_gain": {
+          "episodes": 6000,
+          "falseZoneActivationRate": 0.008333,
+          "finalTop1Accuracy": 0.798667,
+          "meanScansToResolution": 4.133333,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.621833
+        },
+        "risk_adjusted_detection_0_5": {
+          "episodes": 6000,
+          "falseZoneActivationRate": 0.008167,
+          "finalTop1Accuracy": 0.802,
+          "meanScansToResolution": 4.126333,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.6225
+        },
+        "risk_adjusted_detection_1_0": {
+          "episodes": 6000,
+          "falseZoneActivationRate": 0.008,
+          "finalTop1Accuracy": 0.801,
+          "meanScansToResolution": 4.128667,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.622
+        },
+        "risk_adjusted_detection_2_0": {
+          "episodes": 6000,
+          "falseZoneActivationRate": 0.008,
+          "finalTop1Accuracy": 0.798,
+          "meanScansToResolution": 4.135667,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.620667
+        },
+        "static_representative": {
+          "episodes": 6000,
+          "falseZoneActivationRate": 0.007667,
+          "finalTop1Accuracy": 0.788667,
+          "meanScansToResolution": 4.229167,
+          "p95ScansToResolution": 9.0,
+          "resolvedWithinBudgetRate": 0.607
+        }
+      },
+      "seedOffset": 0
+    },
+    "synchronizedMultiCameraObservation": false
+  }
+}

@@ -11,6 +11,12 @@ RUNTIME_POLICY_IDS = {
     "hybrid_eig_0_25": "lr_hmm_hybrid_eig_0_25",
     "hybrid_eig_0_50": "lr_hmm_hybrid_eig_0_50",
     "hybrid_eig_0_75": "lr_hmm_hybrid_eig_0_75",
+    "expected_detection": "lr_hmm_expected_detection",
+    "risk_adjusted_detection_0_5": "lr_hmm_risk_adjusted_detection_0_5",
+    "risk_adjusted_detection_1_0": "lr_hmm_risk_adjusted_detection_1_0",
+    "risk_adjusted_detection_2_0": "lr_hmm_risk_adjusted_detection_2_0",
+    "expected_bayes_accuracy": "lr_hmm_expected_bayes_accuracy",
+    "expected_resolution_0_55": "lr_hmm_expected_resolution_0_55",
 }
 
 

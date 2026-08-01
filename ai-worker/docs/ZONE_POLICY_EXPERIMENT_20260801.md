@@ -104,6 +104,52 @@ selection의 점 추정 순위는 Hybrid EIG 25%가 1위였지만, sealed paired
 [`zone_policy_hybrid_replay_large_20260802.json`](../experiments/results/zone_policy_hybrid_replay_large_20260802.json)이며,
 각 Hybrid의 기존 배포 정책 대비 paired 차이와 95% 구간을 포함한다.
 
+## 탐지위험·Bayes 목적함수 확대 실험과 런타임 유지
+
+카메라 운영계수에 포함된 freshness·route-centrality와 실제 관측 발생확률의 차이를
+검증하기 위해 다음 여섯 후보를 추가했다.
+
+- posterior × sensitivity × recording coverage × health인 기대 탐지 정책
+- 오탐 노출을 `0.5`, `1.0`, `2.0` 배로 차감한 위험보정 탐지 정책
+- 다음 MATCH/NO_MATCH 후 기대 Bayes Top-1 정확도를 최대화하는 정책
+- 다음 관측 후 posterior가 `0.55`를 넘을 기대값을 최대화하는 정책
+
+두 번의 1,500회/봉인군 파일럿 뒤 후보 정의를 동결하고, 독립 seed `20260806`에서
+selection 6,000회와 sealed 6,000회를 실행했다. 총 12개 정책은 같은 episode 안에서
+카메라 상태와 관측 난수를 공유했다.
+
+| 정책 | sealed 해결률 | sealed Top-1 | 잘못된 구역 집중 | 평균 해결 scan |
+|---|---:|---:|---:|---:|
+| **기존 배포 정책** | 61.433% | 79.283% | 0.933% | 4.2017 |
+| 기대 탐지 | 61.450% | 79.200% | 0.983% | 4.1972 |
+| 위험보정 0.5 | 61.433% | 79.117% | 0.967% | 4.1980 |
+| 위험보정 1.0 | 61.467% | 78.917% | 0.967% | 4.1975 |
+| 위험보정 2.0 | 61.400% | 78.650% | 0.967% | 4.2038 |
+| 기대 Bayes Top-1 | 60.083% | 79.150% | 0.983% | 4.2717 |
+| 기대 0.55 해소 | 61.033% | 78.933% | **0.900%** | 4.2107 |
+| Hybrid EIG 25% | 61.450% | **79.400%** | 0.967% | 4.2012 |
+| Hybrid EIG 50% | 61.433% | **79.400%** | 0.950% | 4.1998 |
+| Hybrid EIG 75% | 61.383% | 79.217% | 0.967% | 4.2020 |
+| 순수 EIG | 61.333% | 78.933% | 0.983% | 4.2052 |
+| 고정 대표 카메라 | 59.717% | 77.850% | **0.867%** | 4.3075 |
+
+selection 승자는 Hybrid EIG 25%였지만, sealed에서 기존 정책 대비 해결률 차이는
+`+0.0167%p`이고 paired 95% 신뢰구간은 `-0.0698%p ~ +0.1031%p`였다. Top-1 차이
+`+0.1167%p`의 95% 구간도 `-0.0925%p ~ +0.3258%p`로 0을 포함했고, 잘못된 구역
+집중은 `+0.0333%p`였다. 세 승격 조건을 동시에 통과한 후보가 없으므로
+`selectedRuntimePolicy`는 기존
+`lr_hmm_posterior_weighted_coverage_eig_tiebreak`를 유지한다.
+
+파일럿과 최종 결과는 각각
+[`zone_policy_risk_replay_pilot_20260801.json`](../experiments/results/zone_policy_risk_replay_pilot_20260801.json),
+[`zone_policy_bayes_replay_pilot_20260801.json`](../experiments/results/zone_policy_bayes_replay_pilot_20260801.json),
+[`zone_policy_risk_replay_large_20260801.json`](../experiments/results/zone_policy_risk_replay_large_20260801.json)에
+기록했다. 최종 artifact SHA-256은
+`df6fd2a12b9096c235561693d3a50289c9f622d774fffa6180c1b9e7ba3d6d6a`다. 승격·안전
+게이트 결과는
+[`zone_policy_risk_mission_validation_20260801.json`](../experiments/results/zone_policy_risk_mission_validation_20260801.json)에
+고정했다.
+
 ## 수치의 증거 경계
 
 replay는 공개 ReID 지표의 보수 operating point를 사용한 deterministic Monte Carlo다.

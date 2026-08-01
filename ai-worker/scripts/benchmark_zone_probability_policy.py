@@ -13,13 +13,16 @@ import platform
 import random
 import statistics
 from collections import defaultdict
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Literal, TypeAlias
+from typing import Literal, TypeAlias, assert_never
 
-from qwen_backend.zone_probability import assess_zone_probability
+from qwen_backend.zone_probability import (
+    CAMERA_OBSERVATION_RELIABILITY,
+    assess_zone_probability,
+)
 from qwen_backend.zone_probability_schemas import (
     CameraObservation,
     CameraObservationStatus,
@@ -39,6 +42,12 @@ PolicyName: TypeAlias = Literal[
     "hybrid_eig_0_25",
     "hybrid_eig_0_50",
     "hybrid_eig_0_75",
+    "expected_detection",
+    "risk_adjusted_detection_0_5",
+    "risk_adjusted_detection_1_0",
+    "risk_adjusted_detection_2_0",
+    "expected_bayes_accuracy",
+    "expected_resolution_0_55",
 ]
 CohortName: TypeAlias = Literal["selection", "sealed_test"]
 TargetState: TypeAlias = int | Literal["outside", "unknown"]
@@ -49,6 +58,12 @@ POLICIES: tuple[PolicyName, ...] = (
     "hybrid_eig_0_25",
     "hybrid_eig_0_50",
     "hybrid_eig_0_75",
+    "expected_detection",
+    "risk_adjusted_detection_0_5",
+    "risk_adjusted_detection_1_0",
+    "risk_adjusted_detection_2_0",
+    "expected_bayes_accuracy",
+    "expected_resolution_0_55",
 )
 RUNTIME_POLICY_IDS: dict[PolicyName, str] = {
     "static_representative": "static_representative",
@@ -57,6 +72,12 @@ RUNTIME_POLICY_IDS: dict[PolicyName, str] = {
     "hybrid_eig_0_25": "lr_hmm_hybrid_eig_0_25",
     "hybrid_eig_0_50": "lr_hmm_hybrid_eig_0_50",
     "hybrid_eig_0_75": "lr_hmm_hybrid_eig_0_75",
+    "expected_detection": "lr_hmm_expected_detection",
+    "risk_adjusted_detection_0_5": "lr_hmm_risk_adjusted_detection_0_5",
+    "risk_adjusted_detection_1_0": "lr_hmm_risk_adjusted_detection_1_0",
+    "risk_adjusted_detection_2_0": "lr_hmm_risk_adjusted_detection_2_0",
+    "expected_bayes_accuracy": "lr_hmm_expected_bayes_accuracy",
+    "expected_resolution_0_55": "lr_hmm_expected_resolution_0_55",
 }
 HASH_PLACEHOLDER = "0" * 64
 MAX_SCANS = 8
@@ -348,6 +369,85 @@ def _is_false_zone_activation(
     return isinstance(top_state, int) and top_state != target and top_probability >= 0.75
 
 
+def _risk_adjusted_detection_score(
+    camera: ReplayCamera,
+    zone_probabilities: Mapping[int, float],
+    false_hit_penalty: float,
+) -> tuple[float, float, int, int, str]:
+    zone_probability = zone_probabilities.get(camera.zone_id, 0.0)
+    operational_probability = camera.recording_coverage * camera.health_score
+    expected_true_hit = (
+        zone_probability * camera.sensitivity * operational_probability
+    )
+    expected_false_hit = (
+        (1.0 - zone_probability)
+        * camera.false_positive_rate
+        * operational_probability
+    )
+    return (
+        expected_true_hit - false_hit_penalty * expected_false_hit,
+        expected_true_hit,
+        -camera.zone_id,
+        -camera.position,
+        camera.camera_id,
+    )
+
+
+def _expected_bayes_utilities(
+    camera: ReplayCamera,
+    response: ZoneProbabilityResponse,
+) -> tuple[float, float]:
+    belief: dict[TargetState, float] = {
+        item.zone_id: item.probability for item in response.zone_posterior
+    }
+    belief["outside"] = response.outside_probability
+    belief["unknown"] = response.unknown_probability
+    operational_probability = camera.recording_coverage * camera.health_score
+
+    def outcome(detected: bool) -> tuple[float, float]:
+        observation_probability = 0.0
+        posterior_weights: list[float] = []
+        for state, prior_probability in belief.items():
+            detection_probability = (
+                camera.sensitivity * operational_probability
+                if state == camera.zone_id
+                else camera.false_positive_rate * operational_probability
+            )
+            likelihood = (
+                detection_probability if detected else 1.0 - detection_probability
+            )
+            observation_probability += prior_probability * likelihood
+            posterior_weights.append(
+                prior_probability
+                * (max(1e-9, likelihood) ** CAMERA_OBSERVATION_RELIABILITY)
+            )
+        normalizer = sum(posterior_weights)
+        top_probability = max(posterior_weights) / normalizer
+        return observation_probability, top_probability
+
+    hit_probability, hit_top_probability = outcome(detected=True)
+    miss_probability, miss_top_probability = outcome(detected=False)
+    expected_accuracy = (
+        hit_probability * hit_top_probability
+        + miss_probability * miss_top_probability
+    )
+    expected_resolution = (
+        hit_probability
+        * (hit_top_probability if hit_top_probability >= 0.55 else 0.0)
+        + miss_probability
+        * (miss_top_probability if miss_top_probability >= 0.55 else 0.0)
+    )
+    return expected_accuracy, expected_resolution
+
+
+def _expected_resolution_score(
+    camera: ReplayCamera,
+    response: ZoneProbabilityResponse,
+) -> tuple[float, float, int, int]:
+    expected_accuracy, expected_resolution = _expected_bayes_utilities(camera, response)
+    return expected_resolution, expected_accuracy, -camera.zone_id, -camera.position
+
+
 def _choose_camera(
     policy: PolicyName,
     response: ZoneProbabilityResponse,
@@ -360,9 +460,13 @@ def _choose_camera(
     if not remaining:
         return None
     ranking_by_id = {item.camera_id: item for item in response.ranked_cameras}
+    zone_probabilities = {
+        item.zone_id: item.probability for item in response.zone_posterior
+    }
     ranked_remaining = tuple(
         camera for camera in remaining if camera.camera_id in ranking_by_id
     )
+    information_weight: float
     match policy:
         case "static_representative":
             return min(
@@ -386,12 +490,56 @@ def _choose_camera(
                     -camera.position,
                 ),
             )
+        case "expected_detection":
+            return max(
+                remaining,
+                key=lambda camera: _risk_adjusted_detection_score(
+                    camera, zone_probabilities, 0.0
+                ),
+            )
+        case "risk_adjusted_detection_0_5":
+            return max(
+                remaining,
+                key=lambda camera: _risk_adjusted_detection_score(
+                    camera, zone_probabilities, 0.5
+                ),
+            )
+        case "risk_adjusted_detection_1_0":
+            return max(
+                remaining,
+                key=lambda camera: _risk_adjusted_detection_score(
+                    camera, zone_probabilities, 1.0
+                ),
+            )
+        case "risk_adjusted_detection_2_0":
+            return max(
+                remaining,
+                key=lambda camera: _risk_adjusted_detection_score(
+                    camera, zone_probabilities, 2.0
+                ),
+            )
+        case "expected_bayes_accuracy":
+            return max(
+                remaining,
+                key=lambda camera: (
+                    *_expected_bayes_utilities(camera, response),
+                    -camera.zone_id,
+                    -camera.position,
+                ),
+            )
+        case "expected_resolution_0_55":
+            return max(
+                remaining,
+                key=lambda camera: _expected_resolution_score(camera, response),
+            )
         case "hybrid_eig_0_25":
             information_weight = 0.25
         case "hybrid_eig_0_50":
             information_weight = 0.50
         case "hybrid_eig_0_75":
             information_weight = 0.75
+        case _:
+            assert_never(policy)
     if not ranked_remaining:
         return None
     utilities = tuple(ranking_by_id[camera.camera_id].utility for camera in ranked_remaining)
