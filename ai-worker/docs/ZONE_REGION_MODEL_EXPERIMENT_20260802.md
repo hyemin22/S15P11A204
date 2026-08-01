@@ -167,6 +167,7 @@ uv run --frozen basedpyright -p training/zone-region-lock/pyrightconfig.json
 | 산출물 | SHA-256 |
 |---|---|
 | `experiments/results/zone_region_model_comparison_20260802.json` | `cd35d7393cff99e3bedbbc8c05bbd23eabb893f35e813c0a7446e06508fdd178` |
+| `experiments/results/evidence/zone_region_model_comparison_20260802_v7_safe.json` | `41266140874a4964457e07bf9b57a9364fdae57b01d87abe0e74db97aade8bee` |
 | `experiments/results/evidence/zone_region_dataset_manifest_20260802.json` | `f4dfed92c98410ea03853e74619fbf9e8e99336125696d70b17b0254986a657a` |
 | `experiments/results/evidence/zone_region_logistic_20260802.joblib.gz` | `4f333fa7d9337f8b4e18728a4d58906fe08646165c2346cbc506e1bd27fcb610` |
 | `experiments/results/evidence/zone_region_logistic_20260802.safe.json` | `1ea1e3e8a8f0f78fd2ca794ff9fd77fef273e43b7275805846ed3efc457903ee` |
@@ -184,6 +185,10 @@ GPU 서버에서 이 안전 산출물 생성 경로를 21개 조합 전체에 �
 Joblib SHA `75cd8b…e11f`, safe JSON SHA `1ea1e3…03ee`, 예측 digest가 기존 증거와
 모두 일치했다. 원격 경로와 전체 해시는 evidence bundle의
 `gpuGenerationAttestation`에 고정한다.
+저장소 사본은 텍스트 파일 규칙에 따라 마지막 LF 한 바이트를 추가해 SHA가
+`412661…8bee`다. 테스트는 이 LF를 정확히 한 바이트 제거한 23,662바이트의 SHA가
+GPU 원격 원본 `eb7c58…f5c6`인지 먼저 확인한 뒤, 3개 경로 × 7개 모델과 선택 결과 내부의
+Joblib·safe JSON·예측 해시를 직접 교차 검증한다.
 
 `.gz` 파일은 GPU 실행 원본을 `gzip -n -9`로 결정론적으로 압축한 검증 사본이다.
 `zone_region_evidence_bundle_20260802.json`은 저장 파일과 압축 해제한 원본의 바이트 수·SHA,

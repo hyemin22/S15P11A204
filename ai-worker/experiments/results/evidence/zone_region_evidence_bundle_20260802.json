@@ -10,6 +10,17 @@
       "remoteUri": "codex-zone-region-20260802-final/artifacts/zone_region_model_comparison_20260802_v6.json"
     },
     {
+      "role": "gpu_safe_generation_comparison_result",
+      "compression": "none",
+      "uri": "experiments/results/evidence/zone_region_model_comparison_20260802_v7_safe.json",
+      "contentBytes": 23663,
+      "contentSha256": "41266140874a4964457e07bf9b57a9364fdae57b01d87abe0e74db97aade8bee",
+      "canonicalization": "remote_bytes_plus_single_terminal_lf",
+      "remoteContentBytes": 23662,
+      "remoteContentSha256": "eb7c58134d0b25253e760135feb1a3cdb39876460fc3c889b1f2fd0844d7f5c6",
+      "remoteUri": "codex-zone-region-20260802-final/artifacts/zone_region_model_comparison_20260802_v7_safe_retry.json"
+    },
+    {
       "role": "dataset_manifest",
       "compression": "none",
       "uri": "experiments/results/evidence/zone_region_dataset_manifest_20260802.json",

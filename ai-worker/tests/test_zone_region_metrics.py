@@ -320,6 +320,7 @@ def test_gpu_evidence_bundle_matches_recorded_hashes() -> None:
     artifacts = {artifact["role"]: artifact for artifact in bundle["artifacts"]}
     assert set(artifacts) == {
         "comparison_result",
+        "gpu_safe_generation_comparison_result",
         "dataset_manifest",
         "selection_dataset",
         "sealed_dataset",
@@ -349,11 +350,47 @@ def test_gpu_evidence_bundle_matches_recorded_hashes() -> None:
         content_by_role[role] = content
 
     result = json.loads(content_by_role["comparison_result"])
+    safe_generation_result = json.loads(
+        content_by_role["gpu_safe_generation_comparison_result"]
+    )
     manifest = json.loads(content_by_role["dataset_manifest"])
     commitment = json.loads(content_by_role["selection_commitment"])
 
     assert artifacts["comparison_result"]["contentSha256"] == (
         "cd35d7393cff99e3bedbbc8c05bbd23eabb893f35e813c0a7446e06508fdd178"
+    )
+    safe_generation_artifact = artifacts["gpu_safe_generation_comparison_result"]
+    safe_generation_bytes = content_by_role["gpu_safe_generation_comparison_result"]
+    assert safe_generation_artifact["canonicalization"] == (
+        "remote_bytes_plus_single_terminal_lf"
+    )
+    assert safe_generation_bytes.endswith(b"\n")
+    assert len(safe_generation_bytes[:-1]) == safe_generation_artifact[
+        "remoteContentBytes"
+    ]
+    assert hashlib.sha256(safe_generation_bytes[:-1]).hexdigest() == (
+        safe_generation_artifact["remoteContentSha256"]
+    )
+    assert safe_generation_artifact["remoteContentSha256"] == (
+        "eb7c58134d0b25253e760135feb1a3cdb39876460fc3c889b1f2fd0844d7f5c6"
+    )
+    assert set(safe_generation_result["selectionValidationResults"]) == {
+        "representative_4",
+        "deployed_runtime_8",
+        "expected_bayes_8",
+    }
+    expected_models = {
+        "posterior_argmax",
+        "logistic",
+        "extra_trees",
+        "hist_gradient_boosting",
+        "gpu_mlp",
+        "gpu_xgboost",
+        "gpu_catboost",
+    }
+    assert all(
+        set(route_results) == expected_models
+        for route_results in safe_generation_result["selectionValidationResults"].values()
     )
     assert result["selectionDatasetSha256"] == artifacts["selection_dataset"][
         "contentSha256"
@@ -385,6 +422,12 @@ def test_gpu_evidence_bundle_matches_recorded_hashes() -> None:
     assert attestation["remoteResultSha256"] == (
         "eb7c58134d0b25253e760135feb1a3cdb39876460fc3c889b1f2fd0844d7f5c6"
     )
+    assert attestation["remoteResultBytes"] == safe_generation_artifact[
+        "remoteContentBytes"
+    ]
+    assert attestation["remoteResultSha256"] == safe_generation_artifact[
+        "remoteContentSha256"
+    ]
     assert attestation["sourceArtifactSha256"] == artifacts["selected_model"][
         "contentSha256"
     ]
@@ -394,6 +437,28 @@ def test_gpu_evidence_bundle_matches_recorded_hashes() -> None:
     assert attestation["sealedCorrect"] == 4120
     assert attestation["sealedTotal"] == 4484
     assert attestation["predictionSha256"] == safe_model["predictionSha256"]
+    safe_generation_selected = safe_generation_result["selected"]
+    assert safe_generation_selected["route"] == result["selected"]["route"]
+    assert safe_generation_selected["model"] == result["selected"]["model"]
+    assert safe_generation_result["selectionDatasetSha256"] == artifacts[
+        "selection_dataset"
+    ]["contentSha256"]
+    assert safe_generation_result["sealedDatasetSha256"] == artifacts["sealed_dataset"][
+        "contentSha256"
+    ]
+    safe_generation_sealed = safe_generation_selected["sealedMetrics"]
+    assert safe_generation_sealed["artifactSha256"] == artifacts["selected_model"][
+        "contentSha256"
+    ]
+    assert safe_generation_sealed["safeArtifactSha256"] == artifacts[
+        "selected_model_safe_replay"
+    ]["contentSha256"]
+    assert safe_generation_sealed["predictionSha256"] == safe_model["predictionSha256"]
+    assert safe_generation_sealed["correct"] == 4120
+    assert safe_generation_sealed["total"] == 4484
+    assert safe_generation_sealed["confusionMatrix"] == result["selected"][
+        "sealedMetrics"
+    ]["confusionMatrix"]
     assert manifest["datasets"]["selection"]["bytes"] == len(
         content_by_role["selection_dataset"]
     )
