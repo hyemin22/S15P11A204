@@ -5,10 +5,10 @@ import json
 import zlib
 from dataclasses import dataclass
 from pathlib import Path
-from typing import cast
 
 if __package__:
     from scripts.zone_policy_paired_metrics import RecomputedReplay, recompute
+    from scripts.zone_policy_replay_seed import expected_target_state
     from scripts.zone_policy_result_schema import (
         EXPECTED_MAX_SCANS,
         EXPECTED_PAIRED_EVIDENCE_SHA256,
@@ -20,6 +20,7 @@ if __package__:
     )
 else:
     from zone_policy_paired_metrics import RecomputedReplay, recompute
+    from zone_policy_replay_seed import expected_target_state
     from zone_policy_result_schema import (
         EXPECTED_MAX_SCANS,
         EXPECTED_PAIRED_EVIDENCE_SHA256,
@@ -93,7 +94,15 @@ def write_paired_records(path: Path, records: list[dict[str, JsonValue]]) -> str
 
 def _read_records(path: Path) -> list[dict[str, JsonValue]]:
     text = zlib.decompress(path.read_bytes()).decode()
-    return [cast(dict[str, JsonValue], parse_json_text(line)) for line in text.splitlines()]
+    records: list[dict[str, JsonValue]] = []
+    for line_number, line in enumerate(text.splitlines(), start=1):
+        record = parse_json_text(line)
+        if not isinstance(record, dict):
+            raise MissionValidationInputError(
+                f"paired evidence line {line_number} must be a JSON object"
+            )
+        records.append(record)
+    return records
 
 
 def _record_valid(record: dict[str, JsonValue], spec: EvidenceSpec) -> bool:
@@ -143,6 +152,7 @@ def _record_valid(record: dict[str, JsonValue], spec: EvidenceSpec) -> bool:
     return bool(
         target_valid
         and cell_seed == expected_seed
+        and target == expected_target_state(expected_seed, scenario)
         and record.get("episodeId") == expected_episode
         and record.get("resolvedWithinBudget") is (scans <= EXPECTED_MAX_SCANS)
     )

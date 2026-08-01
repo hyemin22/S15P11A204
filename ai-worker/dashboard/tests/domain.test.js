@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import {
@@ -62,4 +63,41 @@ test("hybrid policy is not promoted when its paired interval includes zero", () 
   assert.equal(policyExperiment.pairedResolvedDelta95.includesZero, true);
   assert.equal(policyExperiment.promotionAccepted, false);
   assert.equal(policyExperiment.runtimePolicy, "deployed_runtime");
+});
+
+test("dashboard experiment summary matches the sealed v3 replay artifact", () => {
+  const artifact = JSON.parse(
+    readFileSync(
+      new URL(
+        "../../experiments/results/zone_policy_risk_replay_large_20260801.json",
+        import.meta.url,
+      ),
+      "utf8",
+    ),
+  );
+  const replay = artifact.topologyReplayEvidence;
+  const sealed = replay.sealedTestCohort;
+
+  assert.equal(policyExperiment.artifact, "experiments/results/zone_policy_risk_replay_large_20260801.json");
+  assert.equal(policyExperiment.schemaVersion, artifact.schemaVersion);
+  assert.equal(policyExperiment.seed, artifact.seed);
+  assert.equal(policyExperiment.episodesPerCellPerCohort, artifact.episodesPerCellPerCohort);
+  assert.equal(policyExperiment.policyCount, Object.keys(sealed.aggregateByPolicy).length);
+  assert.equal(policyExperiment.pairedRecordCount, artifact.pairedOutcomeEvidence.recordCount);
+  assert.equal(policyExperiment.pairedEvidenceSha256, artifact.pairedOutcomeEvidence.sha256);
+  assert.equal(policyExperiment.rawSelectionWinner, artifact.selectedPolicy);
+  assert.equal(policyExperiment.runtimePolicyId, artifact.selectedRuntimePolicy);
+  assert.deepEqual(policyExperiment.deployed, sealed.aggregateByPolicy.deployed_runtime);
+  assert.deepEqual(policyExperiment.selectedHybrid, sealed.aggregateByPolicy[artifact.selectedPolicy]);
+  const interval = sealed.pairedComparisonsAgainstDeployed[artifact.selectedPolicy]
+    .resolvedWithinBudgetRate;
+  assert.deepEqual(policyExperiment.pairedResolvedDelta95, {
+    delta: interval.delta,
+    lower: interval.delta95Lower,
+    upper: interval.delta95Upper,
+    includesZero: interval.includesZero,
+  });
+  assert.equal(policyExperiment.selectionPairedIntervalPassed, false);
+  assert.equal(policyExperiment.sealedTestPairedIntervalPassed, false);
+  assert.equal(policyExperiment.projectCctvEvidence, replay.projectCctvEvidence);
 });

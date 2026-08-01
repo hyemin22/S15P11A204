@@ -120,13 +120,92 @@ REPLAY_KEYS = frozenset(
 )
 
 
+def _require_mapping(value: JsonValue, *, label: str) -> dict[str, JsonValue]:
+    if not isinstance(value, dict):
+        raise MissionValidationInputError(f"{label} must be a JSON object")
+    return value
+
+
+def _require_keys(
+    value: dict[str, JsonValue],
+    required: frozenset[str] | set[str],
+    *,
+    label: str,
+) -> None:
+    missing = sorted(required - set(value))
+    if missing:
+        raise MissionValidationInputError(f"{label} is missing keys: {', '.join(missing)}")
+
+
+def _preflight_result(value: JsonValue) -> dict[str, JsonValue]:
+    result = _require_mapping(value, label="result")
+    _require_keys(result, RESULT_KEYS, label="result")
+    replay = _require_mapping(result["topologyReplayEvidence"], label="topologyReplayEvidence")
+    _require_keys(replay, REPLAY_KEYS, label="topologyReplayEvidence")
+
+    selection = _require_mapping(replay["selectionCohort"], label="selectionCohort")
+    sealed = _require_mapping(replay["sealedTestCohort"], label="sealedTestCohort")
+    selection_keys = {"seedOffset", "aggregateByPolicy", "pairedComparisonsAgainstDeployed"}
+    sealed_keys = selection_keys | {"byScenarioAndOperatingPoint"}
+    _require_keys(selection, selection_keys, label="selectionCohort")
+    _require_keys(sealed, sealed_keys, label="sealedTestCohort")
+
+    for label, cohort in (("selectionCohort", selection), ("sealedTestCohort", sealed)):
+        aggregate = _require_mapping(cohort["aggregateByPolicy"], label=f"{label}.aggregate")
+        _require_keys(
+            aggregate,
+            {"static_representative", "deployed_runtime"},
+            label=f"{label}.aggregate",
+        )
+        _require_mapping(aggregate["static_representative"], label=f"{label}.aggregate.static")
+        _require_mapping(aggregate["deployed_runtime"], label=f"{label}.aggregate.deployed")
+        _require_mapping(cohort["pairedComparisonsAgainstDeployed"], label=f"{label}.comparisons")
+
+    for key in (
+        "publicReidEvidence",
+        "pairedOutcomeEvidence",
+        "runtimeEvidence",
+    ):
+        _require_mapping(result[key], label=key)
+    promotion = _require_mapping(result["promotionDecision"], label="promotionDecision")
+    _require_keys(
+        promotion,
+        {
+            "projectCctvGeneralization85Confirmed",
+            "cameraUtilityCausalImprovementConfirmed",
+            "selectionPairedIntervalPassed",
+            "sealedTestPairedIntervalPassed",
+            "proxyMaterialImprovementOverDeployedConfirmed",
+            "reason",
+        },
+        label="promotionDecision",
+    )
+    safety = _require_mapping(result["runtimeSafetyContract"], label="runtimeSafetyContract")
+    _require_keys(
+        safety,
+        {
+            "operatorReviewRequired",
+            "autoMatchAllowed",
+            "probabilityProvenanceRequired",
+            "sameTrackEvidenceDeduplicated",
+            "staleProbabilityRevisionRejected",
+            "trustedRegistryAllowlistRequired",
+            "crossCameraCorrelationGroupRequired",
+        },
+        label="runtimeSafetyContract",
+    )
+    if not isinstance(result["selectedPolicy"], str):
+        raise MissionValidationInputError("selectedPolicy must be a string")
+    return result
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Validate the zone-policy autoresearch mission")
     parser.add_argument("--result", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     try:
-        result = cast(dict[str, JsonValue], _load_json(args.result))
+        result = _preflight_result(_load_json(args.result))
     except (OSError, MissionValidationInputError) as exc:
         parser.error(f"cannot load result: {exc}")
     result_contract_valid = bool(

@@ -74,7 +74,7 @@ validation 결과를 test 결과로 쓰지 않는다.
 전체 결과와 12개 cell별 수치는
 [`zone_policy_replay_20260801.json`](../experiments/results/zone_policy_replay_20260801.json)에
 있다. mission validator 결과는
-[`result.json`](../.omx/specs/autoresearch-zone-policy/result.json)에 있다.
+[`zone_policy_risk_mission_validation_20260801.json`](../experiments/results/zone_policy_risk_mission_validation_20260801.json)에 있다.
 라이브 API의 세 가지 실패 가설과 curl 관측값은
 [`zone_policy_runtime_audit_20260801.json`](../experiments/results/zone_policy_runtime_audit_20260801.json)에
 기록했다.
@@ -181,10 +181,12 @@ scenario/operating-point별 지표와 최종 선택 정책을 다시 계산한�
 SHA-256은
 `cb9ab656127bc6d374d7e34f3985722c35f37ba9d235257b16e8993598752f3e`이다.
 
-동일 시드 `20260806`으로 전체 실험을 두 번 실행한 결과 paired 증거 SHA-256, replay raw
+동일 시드 `20260806`으로 전체 실험을 세 번 실행한 결과 paired 증거 SHA-256, replay raw
 SHA-256 `20566f5d3b1c7b438a2b8c026aa36efb5b5be36f3baa528b2dd2f20e64afe0e2`,
-전체 출력 로그 SHA-256이 각각 완전히 일치했다. 두 실행 시간은 436.862초와
-437.492초였다.
+전체 출력 로그 SHA-256이 각각 완전히 일치했다. 세 실행 시간은 436.862초,
+437.492초, 436.614초였다.
+명령, 환경, 실행별 출력 digest와 산출물 digest는
+[`zone_policy_replay_run_receipts_20260801.json`](../experiments/results/evidence/zone_policy_replay_run_receipts_20260801.json)에 기록했다. 이 receipt는 저장소에 보존한 로컬 실행 기록이며 보호된 CI의 독립 서명은 아니다.
 
 선정 후보 `hybrid_eig_0_25`의 sealed 해결률은 61.450%, Top-1은 79.400%, 오탐 구역
 활성화율은 0.967%였다. 기존 런타임은 각각 61.433%, 79.283%, 0.933%였다. 해결률
@@ -232,14 +234,15 @@ replay는 공개 ReID 지표의 보수 operating point를 사용한 deterministi
 
 ```bash
 uv run python scripts/benchmark_zone_probability_policy.py \
-  --episodes-per-cell 125 \
-  --seed 20260801 \
+  --episodes-per-cell 500 \
+  --seed 20260806 \
   --public-reid-result experiments/results/evidence/prid2011_solider_open_set_v3_revalidated_summary.json \
-  --output experiments/results/zone_policy_replay_20260801.json
+  --paired-evidence-output experiments/results/evidence/zone_policy_paired_outcomes_20260801.jsonl.zlib \
+  --output experiments/results/zone_policy_risk_replay_large_20260801.json
 
 uv run python scripts/validate_zone_policy_mission.py \
-  --result experiments/results/zone_policy_replay_20260801.json \
-  --output .omx/specs/autoresearch-zone-policy/result.json
+  --result experiments/results/zone_policy_risk_replay_large_20260801.json \
+  --output experiments/results/zone_policy_risk_mission_validation_20260801.json
 ```
 
 학습·임베딩 추출은 GPU 서버에서 수행하고, LR/HMM/카메라 순위 계산은 CPU 계산량이

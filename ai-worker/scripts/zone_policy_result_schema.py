@@ -69,6 +69,15 @@ INTERVAL_FIELDS = frozenset({"delta", "delta95Lower", "delta95Upper", "includesZ
 EXPECTED_SCENARIOS = frozenset(SCENARIOS)
 IntervalLike: TypeAlias = Mapping[str, bool | float]
 ComparisonLike: TypeAlias = Mapping[str, IntervalLike]
+_TRUSTED_RUNTIME_TARGETS = frozenset(
+    {
+        (
+            "deployed_runtime",
+            "qwen_backend.zone_probability",
+            "assess_zone_probability",
+        )
+    }
+)
 
 
 def runtime_policy_implemented(policy: str) -> bool:
@@ -83,6 +92,8 @@ def runtime_policy_implemented(policy: str) -> bool:
     if implementation is None:
         return False
     module_name, attribute_name = implementation
+    if (policy, module_name, attribute_name) not in _TRUSTED_RUNTIME_TARGETS:
+        return False
     module = importlib.import_module(module_name)
     return callable(getattr(module, attribute_name, None))
 

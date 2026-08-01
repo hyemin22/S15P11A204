@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from collections.abc import Mapping
+from types import MappingProxyType
 from typing import Final, Literal, TypeAlias
 
 PolicyName: TypeAlias = Literal[
@@ -32,24 +34,26 @@ POLICIES: Final[tuple[PolicyName, ...]] = (
     "expected_resolution_0_55",
 )
 
-RUNTIME_POLICY_IDS: Final[dict[PolicyName, str]] = {
-    "static_representative": "static_representative",
-    "deployed_runtime": "lr_hmm_posterior_weighted_coverage_eig_tiebreak",
-    "pure_information_gain": "lr_hmm_pure_information_gain",
-    "hybrid_eig_0_25": "lr_hmm_hybrid_eig_0_25",
-    "hybrid_eig_0_50": "lr_hmm_hybrid_eig_0_50",
-    "hybrid_eig_0_75": "lr_hmm_hybrid_eig_0_75",
-    "expected_detection": "lr_hmm_expected_detection",
-    "risk_adjusted_detection_0_5": "lr_hmm_risk_adjusted_detection_0_5",
-    "risk_adjusted_detection_1_0": "lr_hmm_risk_adjusted_detection_1_0",
-    "risk_adjusted_detection_2_0": "lr_hmm_risk_adjusted_detection_2_0",
-    "expected_bayes_accuracy": "lr_hmm_expected_bayes_accuracy",
-    "expected_resolution_0_55": "lr_hmm_expected_resolution_0_55",
-}
+RUNTIME_POLICY_IDS: Final[Mapping[PolicyName, str]] = MappingProxyType(
+    {
+        "static_representative": "static_representative",
+        "deployed_runtime": "lr_hmm_posterior_weighted_coverage_eig_tiebreak",
+        "pure_information_gain": "lr_hmm_pure_information_gain",
+        "hybrid_eig_0_25": "lr_hmm_hybrid_eig_0_25",
+        "hybrid_eig_0_50": "lr_hmm_hybrid_eig_0_50",
+        "hybrid_eig_0_75": "lr_hmm_hybrid_eig_0_75",
+        "expected_detection": "lr_hmm_expected_detection",
+        "risk_adjusted_detection_0_5": "lr_hmm_risk_adjusted_detection_0_5",
+        "risk_adjusted_detection_1_0": "lr_hmm_risk_adjusted_detection_1_0",
+        "risk_adjusted_detection_2_0": "lr_hmm_risk_adjusted_detection_2_0",
+        "expected_bayes_accuracy": "lr_hmm_expected_bayes_accuracy",
+        "expected_resolution_0_55": "lr_hmm_expected_resolution_0_55",
+    }
+)
 
-RUNTIME_POLICY_IMPLEMENTATIONS: Final[dict[PolicyName, tuple[str, str]]] = {
-    "deployed_runtime": ("qwen_backend.zone_probability", "assess_zone_probability")
-}
+RUNTIME_POLICY_IMPLEMENTATIONS: Final[Mapping[PolicyName, tuple[str, str]]] = MappingProxyType(
+    {"deployed_runtime": ("qwen_backend.zone_probability", "assess_zone_probability")}
+)
 IMPLEMENTED_RUNTIME_POLICIES: Final[frozenset[PolicyName]] = frozenset(
     RUNTIME_POLICY_IMPLEMENTATIONS
 )

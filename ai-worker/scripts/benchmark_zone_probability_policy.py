@@ -37,6 +37,7 @@ from qwen_backend.zone_probability_schemas import (
 
 if __package__:
     from scripts.zone_policy_paired_evidence import write_paired_records
+    from scripts.zone_policy_replay_seed import TargetState, target_state_from_rng
     from scripts.zone_policy_result_schema import (
         EXPECTED_MAX_SCANS,
         EXPECTED_PAIRED_EVIDENCE_SHA256,
@@ -58,6 +59,7 @@ if __package__:
     )
 else:
     from zone_policy_paired_evidence import write_paired_records
+    from zone_policy_replay_seed import TargetState, target_state_from_rng
     from zone_policy_result_schema import (
         EXPECTED_MAX_SCANS,
         EXPECTED_PAIRED_EVIDENCE_SHA256,
@@ -79,7 +81,6 @@ else:
     )
 
 CohortName: TypeAlias = Literal["selection", "sealed_test"]
-TargetState: TypeAlias = int | Literal["outside", "unknown"]
 HASH_PLACEHOLDER = "0" * 64
 MAX_SCANS = EXPECTED_MAX_SCANS
 
@@ -176,19 +177,6 @@ def _canonical_json_sha256(path: Path) -> str:
 def _operating_hash(point: OperatingPoint) -> str:
     payload = json.dumps(asdict(point), sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(payload.encode()).hexdigest()
-
-
-def _target_state(rng: random.Random, scenario: str) -> TargetState:
-    sample = rng.random()
-    if scenario in {"location_certain", "currently_inside"}:
-        return rng.randint(1, 4)
-    if scenario == "location_uncertain":
-        if sample < 0.80:
-            return rng.randint(1, 4)
-        return "outside" if sample < 0.90 else "unknown"
-    if sample < 0.20:
-        return rng.randint(1, 4)
-    return "outside" if sample < 0.70 else "unknown"
 
 
 def _prior(
@@ -839,7 +827,7 @@ def main() -> None:
                     )
                     rng = random.Random(cell_seed)
                     episode_id = f"{cohort}:{scenario}:{point.name}:{episode_index}"
-                    target = _target_state(rng, scenario)
+                    target = target_state_from_rng(rng, scenario)
                     prior = _prior(rng, scenario, target)
                     cameras = _cameras(rng, point)
                     evidence = _candidate_evidence(rng, episode_id, target, point, model_sha)

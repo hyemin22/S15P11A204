@@ -1,0 +1,192 @@
+from __future__ import annotations
+
+import hashlib
+import json
+import subprocess
+import sys
+import zlib
+from pathlib import Path
+from typing import TypeAlias, cast
+
+import pytest
+
+import scripts.zone_policy_paired_evidence as paired_evidence_module
+import scripts.zone_policy_result_schema as result_schema
+from scripts.zone_policy_json import MissionValidationInputError, parse_json_text
+from scripts.zone_policy_paired_evidence import EvidenceSpec, validate_and_recompute
+from scripts.zone_policy_replay_seed import expected_target_state
+from scripts.zone_policy_result_schema import JsonValue
+
+RESULT_SOURCE = "experiments/results/zone_policy_risk_replay_large_20260801.json"
+PAIRED_SOURCE = "experiments/results/evidence/zone_policy_paired_outcomes_20260801.jsonl.zlib"
+RECEIPT_SOURCE = "experiments/results/evidence/zone_policy_replay_run_receipts_20260801.json"
+TestJsonValue: TypeAlias = (
+    bool | int | float | str | None | list["TestJsonValue"] | dict[str, "TestJsonValue"]
+)
+
+
+def _run_validator(
+    repository: Path, source: str, tmp_path: Path
+) -> subprocess.CompletedProcess[str]:
+    result_path = tmp_path / "input.json"
+    output_path = tmp_path / "output.json"
+    result_path.write_text(source, encoding="utf-8")
+    completed = subprocess.run(
+        [
+            sys.executable,
+            "scripts/validate_zone_policy_mission.py",
+            "--result",
+            str(result_path),
+            "--output",
+            str(output_path),
+        ],
+        cwd=repository,
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    assert not output_path.exists()
+    return completed
+
+
+@pytest.mark.parametrize("source", ["{", "[]", "{}"])
+def test_validator_rejects_malformed_or_incomplete_json_without_traceback(
+    tmp_path: Path, source: str
+) -> None:
+    repository = Path(__file__).resolve().parents[1]
+    completed = _run_validator(repository, source, tmp_path)
+
+    assert completed.returncode == 2
+    assert "cannot load result" in completed.stderr
+    assert "Traceback" not in completed.stderr
+
+
+def test_duplicate_json_object_key_is_rejected_before_validation(tmp_path: Path) -> None:
+    repository = Path(__file__).resolve().parents[1]
+    source = (repository / RESULT_SOURCE).read_text(encoding="utf-8")
+    tampered = source.replace('"status": "valid"', '"status": "valid", "status": "failed"', 1)
+    assert tampered != source
+
+    completed = _run_validator(repository, tampered, tmp_path)
+
+    assert completed.returncode == 2
+    assert "duplicate JSON object key" in completed.stderr
+    assert "Traceback" not in completed.stderr
+    with pytest.raises(MissionValidationInputError, match="duplicate JSON object key"):
+        parse_json_text('{"outer": {"claim": true, "claim": false}}')
+
+
+def test_runtime_callable_must_match_the_fixed_trusted_target(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        result_schema,
+        "RUNTIME_POLICY_IMPLEMENTATIONS",
+        {"deployed_runtime": ("builtins", "print")},
+    )
+
+    assert result_schema.runtime_policy_implemented("deployed_runtime") is False
+
+
+def test_resealed_target_state_tampering_is_rejected(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repository = Path(__file__).resolve().parents[1]
+    result = cast(
+        dict[str, TestJsonValue],
+        json.loads((repository / RESULT_SOURCE).read_text(encoding="utf-8")),
+    )
+    source_bytes = (repository / PAIRED_SOURCE).read_bytes()
+    records = [
+        cast(dict[str, TestJsonValue], json.loads(line))
+        for line in zlib.decompress(source_bytes).decode().splitlines()
+    ]
+    first = records[0]
+    episode_key = (first["cohort"], first["episodeId"])
+    original_target = first["targetState"]
+    replacement_target = 2 if original_target != 2 else 3
+    changed = 0
+    for record in records:
+        if (record["cohort"], record["episodeId"]) == episode_key:
+            record["targetState"] = replacement_target
+            changed += 1
+    assert changed == 12
+
+    tampered_text = (
+        "\n".join(
+            json.dumps(record, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+            for record in records
+        )
+        + "\n"
+    )
+    tampered_bytes = zlib.compress(tampered_text.encode(), level=9)
+    evidence_root = (tmp_path / "evidence").resolve()
+    evidence_root.mkdir()
+    tampered_path = evidence_root / "resealed.jsonl.zlib"
+    tampered_path.write_bytes(tampered_bytes)
+    tampered_sha = hashlib.sha256(tampered_bytes).hexdigest()
+    monkeypatch.setattr(paired_evidence_module, "REPOSITORY_ROOT", tmp_path.resolve())
+    monkeypatch.setattr(paired_evidence_module, "EVIDENCE_ROOT", evidence_root)
+    monkeypatch.setattr(paired_evidence_module, "EXPECTED_PAIRED_EVIDENCE_SHA256", tampered_sha)
+
+    replay = cast(dict[str, TestJsonValue], result["topologyReplayEvidence"])
+    points = cast(list[TestJsonValue], replay["operatingPoints"])
+    evidence: dict[str, JsonValue] = {
+        "artifact": "evidence/resealed.jsonl.zlib",
+        "format": "jsonl-zlib-v1",
+        "recordCount": len(records),
+        "sha256": tampered_sha,
+    }
+    path_allowed, hash_matches, recomputed = validate_and_recompute(
+        evidence,
+        EvidenceSpec(
+            base_seed=cast(int, result["seed"]),
+            episodes_per_cell=cast(int, result["episodesPerCellPerCohort"]),
+            scenarios=tuple(cast(list[str], replay["scenarios"])),
+            operating_points=tuple(
+                cast(str, cast(dict[str, TestJsonValue], point)["name"]) for point in points
+            ),
+        ),
+    )
+
+    assert path_allowed is True
+    assert hash_matches is True
+    assert recomputed is None
+
+
+def test_every_sealed_target_is_derived_from_its_cell_seed() -> None:
+    repository = Path(__file__).resolve().parents[1]
+    records = [
+        cast(dict[str, TestJsonValue], json.loads(line))
+        for line in zlib.decompress((repository / PAIRED_SOURCE).read_bytes()).decode().splitlines()
+    ]
+
+    assert all(
+        record["targetState"]
+        == expected_target_state(cast(int, record["cellSeed"]), cast(str, record["scenario"]))
+        for record in records
+    )
+
+
+def test_run_receipt_matches_the_tracked_replay_artifacts() -> None:
+    repository = Path(__file__).resolve().parents[1]
+    replay_path = repository / RESULT_SOURCE
+    replay = json.loads(replay_path.read_text(encoding="utf-8"))
+    receipt = json.loads((repository / RECEIPT_SOURCE).read_text(encoding="utf-8"))
+    canonical = json.dumps(replay, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+
+    assert receipt["schemaVersion"] == "eyesonu-zone-policy-run-receipts-v1"
+    assert receipt["artifacts"]["pairedEvidenceSha256"] == replay["pairedOutcomeEvidence"]["sha256"]
+    assert (
+        receipt["artifacts"]["replayRawSha256"]
+        == hashlib.sha256(replay_path.read_bytes()).hexdigest()
+    )
+    assert (
+        receipt["artifacts"]["replayCanonicalSha256"]
+        == hashlib.sha256(canonical.encode()).hexdigest()
+    )
+    assert receipt["commandSha256"] == hashlib.sha256(receipt["command"].encode()).hexdigest()
+    assert len({run["captureId"] for run in receipt["runs"]}) == 3
+    assert len({run["stdoutSha256"] for run in receipt["runs"]}) == 1
+    assert all(run["durationMilliseconds"] > 0 for run in receipt["runs"])
+    assert "not an independent protected-CI attestation" in receipt["attestationBoundary"]

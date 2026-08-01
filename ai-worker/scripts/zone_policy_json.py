@@ -25,15 +25,32 @@ def _parse_finite_json_float(token: str) -> float:
     return value
 
 
+def _reject_duplicate_object_keys(
+    pairs: list[tuple[str, JsonValue]],
+) -> dict[str, JsonValue]:
+    payload: dict[str, JsonValue] = {}
+    for key, value in pairs:
+        if key in payload:
+            raise MissionValidationInputError(f"duplicate JSON object key is forbidden: {key}")
+        payload[key] = value
+    return payload
+
+
 def parse_json_text(text: str) -> JsonValue:
-    return cast(
-        JsonValue,
-        json.loads(
-            text,
-            parse_constant=_reject_nonfinite_json,
-            parse_float=_parse_finite_json_float,
-        ),
-    )
+    try:
+        return cast(
+            JsonValue,
+            json.loads(
+                text,
+                object_pairs_hook=_reject_duplicate_object_keys,
+                parse_constant=_reject_nonfinite_json,
+                parse_float=_parse_finite_json_float,
+            ),
+        )
+    except json.JSONDecodeError as exc:
+        raise MissionValidationInputError(
+            f"invalid JSON at line {exc.lineno}, column {exc.colno}: {exc.msg}"
+        ) from exc
 
 
 def load_json(path: Path) -> JsonValue:
