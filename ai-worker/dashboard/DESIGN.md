@@ -98,6 +98,8 @@
 - **Spacing**: `--space-3`, `--space-4`
 - **States**: default, hover, focus-visible, selected
 - **Accessibility**: button semantics, `aria-pressed`, 확률을 텍스트로 제공
+- **Probability semantics**: 카드 4개의 표시값은 관할 내 존재 조건부 확률이며 합계 100%. 원본 6상태 posterior의 `outside`·`unknown`은 안전 로직에만 유지
+- **Automatic recommendation**: 조건부 확률이 가장 높은 구역을 기본 선택하되 관리자 판단을 대체하지 않음
 - **Motion**: 선택 시 opacity/transform 160ms, reduced-motion에서는 제거
 
 ### CameraCell

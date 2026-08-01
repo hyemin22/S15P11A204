@@ -8,6 +8,12 @@ const CANDIDATE_POOL_STATUSES = new Set([
 ]);
 const PRIORITY_BANDS = new Set(["high_priority", "review", "low_priority"]);
 const CAMERA_SELECTION_POLICY = "posterior_weighted_coverage_with_eig_tiebreak";
+export const MOCK_AUTOMATIC_RECOMMENDATION_POLICY = Object.freeze({
+  policyId: "dashboard_mock_jurisdiction_mass_v1",
+  minimumJurisdictionMass: 0.5,
+  scope: "dashboard_mock_safety_heuristic",
+  operationallyApproved: false,
+});
 
 function requireFiniteNumber(value, name, minimum = -Infinity, maximum = Infinity) {
   if (!Number.isFinite(value) || value < minimum || value > maximum) {
@@ -50,6 +56,18 @@ export function buildRelativeCoverageSet(zonePosterior, target = 0.8) {
     }
   }
   return selected;
+}
+
+export function buildConditionalZonePosterior(zonePosterior) {
+  const totalZoneMass = zonePosterior.reduce((sum, item) => sum + item.probability, 0);
+  if (totalZoneMass <= 0) {
+    throw new Error("관할 내 구역 확률 질량은 0보다 커야 합니다.");
+  }
+  return zonePosterior.map((item) => ({
+    ...item,
+    rawProbability: item.probability,
+    probability: item.probability / totalZoneMass,
+  }));
 }
 
 export function validateProbabilityResponse(response) {
@@ -198,19 +216,36 @@ export function validateProbabilityResponse(response) {
 
 export function buildDashboardView(response) {
   validateProbabilityResponse(response);
+  const conditionalZonePosterior = buildConditionalZonePosterior(response.zonePosterior);
+  const jurisdictionProbability = response.zonePosterior.reduce(
+    (sum, item) => sum + item.probability,
+    0,
+  );
+  const autoRecommendationAllowed =
+    jurisdictionProbability >=
+    MOCK_AUTOMATIC_RECOMMENDATION_POLICY.minimumJurisdictionMass;
   const cameraByZone = Map.groupBy(response.rankedCameras, (camera) => camera.zoneId);
   const summaryByZone = new Map(
     response.zoneCandidateSummaries.map((summary) => [summary.zoneId, summary]),
   );
-  const rankedZones = [...response.zonePosterior].sort(
+  const rankedZones = [...conditionalZonePosterior].sort(
     (left, right) => right.probability - left.probability || left.zoneId - right.zoneId,
   );
   const rankByZone = new Map(rankedZones.map((item, index) => [item.zoneId, index + 1]));
   return {
     ...response,
+    rawMostLikelyZoneProbability: response.mostLikelyZoneProbability,
+    jurisdictionProbability,
+    autoRecommendationAllowed,
+    mostLikelyZoneId: autoRecommendationAllowed ? response.mostLikelyZoneId : null,
+    mostLikelyZoneProbability: autoRecommendationAllowed
+      ? conditionalZonePosterior.find((item) => item.zoneId === response.mostLikelyZoneId)
+          .probability
+      : null,
+    nextCameraId: autoRecommendationAllowed ? response.nextCameraId : null,
     uncertaintyIndex: normalizedUncertainty(response.posteriorEntropy),
-    relativeCoverageSet: buildRelativeCoverageSet(response.zonePosterior),
-    zones: response.zonePosterior
+    relativeCoverageSet: buildRelativeCoverageSet(conditionalZonePosterior),
+    zones: conditionalZonePosterior
       .toSorted((left, right) => left.zoneId - right.zoneId)
       .map((item) => ({
         ...item,

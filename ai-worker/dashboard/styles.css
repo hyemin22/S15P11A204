@@ -14,14 +14,14 @@
   --text-secondary: oklch(0.48 0.02 250);
   --text-inverse: oklch(1 0 0);
   --border-default: oklch(0.88 0.01 250);
-  --border-strong: oklch(0.78 0.02 245);
+  --border-strong: #667085;
   --accent-primary: oklch(0.55 0.16 220);
   --accent-hover: oklch(0.48 0.15 220);
   --accent-soft: oklch(0.93 0.06 220);
-  --status-success: oklch(0.53 0.12 155);
-  --status-warning: oklch(0.67 0.14 75);
-  --status-error: oklch(0.56 0.18 28);
-  --status-unknown: oklch(0.58 0.04 255);
+  --status-success: #166534;
+  --status-warning: #7a4b00;
+  --status-error: #b42318;
+  --status-unknown: #42526e;
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
@@ -517,6 +517,7 @@ a:focus-visible {
 
 .zone-meta {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   gap: var(--space-2);
   margin-top: var(--space-3);
@@ -679,10 +680,17 @@ a:focus-visible {
   margin-top: var(--space-5);
 }
 
+.table-scroll-hint {
+  margin: 0 0 var(--space-2);
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
 .table-scroll {
   overflow-x: auto;
   border: 1px solid var(--border-default);
   border-radius: var(--radius-md);
+  box-shadow: inset -14px 0 12px -14px rgb(20 36 56 / 38%);
 }
 
 .data-table {
@@ -895,13 +903,15 @@ a:focus-visible {
     padding: var(--space-4);
   }
 
-  .page-heading {
+  .page-heading,
+  .section-heading {
     display: grid;
   }
 
   .scenario-select {
     width: 100%;
     min-width: 0;
+    min-height: 44px;
   }
 
   .zone-grid,
@@ -956,8 +966,17 @@ a:focus-visible {
     grid-template-columns: 1fr;
   }
 
+  .decision-option,
+  .dispatch-button {
+    min-height: 44px;
+  }
+
   .camera-grid {
     grid-template-columns: 1fr 1fr;
+  }
+
+  .camera-cell small {
+    font-size: 12px;
   }
 }
 

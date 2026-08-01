@@ -5,15 +5,21 @@ import {
   policyDisplayName,
 } from "./domain.js";
 import { loadMockScenario, scenarioOptions } from "./mock-data.js";
-import { policyExperiment } from "./experiment-data.js";
+import { zoneRegionExperiment } from "./experiment-data.js";
 import { assertOfflineRuntime, runtimeConfig } from "./runtime-config.js";
 
 assertOfflineRuntime();
 
 const app = document.querySelector("#app");
 let selectedScenario = "certain";
-let selectedZoneId = 1;
+let selectedZoneId = null;
 let localDecision = "review";
+
+const decisionLabels = Object.freeze({
+  confirm: "후보 확정",
+  review: "검토 필요",
+  reject: "후보 제외",
+});
 
 function escapeHtml(value) {
   return String(value)
@@ -26,7 +32,7 @@ function escapeHtml(value) {
 
 function statusClass(status) {
   if (status === "candidate_found") return "ready";
-  if (status === "review_required") return "review";
+  if (status === "review_required" || status === "search_broadly") return "review";
   return "unknown";
 }
 
@@ -45,22 +51,28 @@ function cameraCell(camera, nextCameraId) {
 function zoneCard(zone, view) {
   const isSelected = selectedZoneId === zone.zoneId;
   const hasCandidate = (zone.summary?.candidateCount ?? 0) > 0;
+  const stateLabel = isSelected
+    ? `현재 열람 · ${hasCandidate ? "후보 있음" : "후보 없음"}`
+    : hasCandidate
+      ? "후보 있음"
+      : "후보 없음";
+  const stateClass = isSelected ? "mock" : hasCandidate ? "review" : "unknown";
   return `
     <button
       class="zone-card"
       type="button"
       data-zone-id="${zone.zoneId}"
       aria-pressed="${isSelected}"
-      aria-label="${zone.zoneId}구역 현재 존재확률 ${formatPercent(zone.probability)}"
+      aria-label="${zone.zoneId}구역, 관할 내 존재를 전제로 한 조건부 모의 확률 ${formatPercent(zone.probability)}, 전체 6상태 원본 확률 ${formatPercent(zone.rawProbability)}"
       style="--probability-opacity: ${Math.max(0.2, zone.probability)}"
     >
       <span class="zone-card-header">
         <span><span class="zone-rank">우선순위 ${zone.rank}</span><h3>${zone.zoneId}구역</h3></span>
-        <span class="status-badge ${hasCandidate ? "review" : "unknown"}">${hasCandidate ? "후보 있음" : "후보 없음"}</span>
+        <span class="status-badge ${stateClass}">${stateLabel}</span>
       </span>
       <span class="probability-row">
         <strong class="probability-value">${formatPercent(zone.probability)}</strong>
-        <span class="probability-caption">전체 상태 기준 posterior</span>
+        <span class="probability-caption">4구역 조건부 posterior</span>
       </span>
       <span class="probability-track" aria-hidden="true">
         <span class="probability-fill" style="--probability-width: ${formatPercent(zone.probability)}"></span>
@@ -70,6 +82,7 @@ function zoneCard(zone, view) {
       </span>
       <span class="zone-meta">
         <span>후보 ${zone.summary?.candidateCount ?? 0}건</span>
+        <span>전체 상태 원본 ${formatPercent(zone.rawProbability)}</span>
         <span>Top 후보 ${zone.summary?.topCandidateMatchProbability ? formatPercent(zone.summary.topCandidateMatchProbability) : "없음"}</span>
       </span>
     </button>`;
@@ -96,8 +109,20 @@ function candidateRows(view) {
 }
 
 function render(view) {
-  const nextCamera = view.rankedCameras[0];
+  const nextCamera = view.rankedCameras.find((camera) => camera.cameraId === view.nextCameraId);
   const coverageLabel = view.relativeCoverageSet.map((zoneId) => `${zoneId}구역`).join(" → ");
+  const selectedZone = view.zones.find((zone) => zone.zoneId === selectedZoneId);
+  const canDecideCandidate = (selectedZone?.summary?.candidateCount ?? 0) > 0;
+  const recommendation = view.autoRecommendationAllowed
+    ? `${view.mostLikelyZoneId}구역 · ${formatPercent(view.mostLikelyZoneProbability)}`
+    : "보류 · 관할 이탈 우세";
+  const nextCameraLabel = nextCamera?.cameraId ?? "보류";
+  const nextCameraDetail = nextCamera
+    ? `효용 ${nextCamera.utility.toFixed(4)} · EIG ${nextCamera.expectedInformationGain.toFixed(4)}`
+    : "관할 내 질량 기준 미달 · 자동 카메라 추천 없음";
+  const recommendationMethod = view.autoRecommendationAllowed
+    ? "자동 · Argmax"
+    : "자동 추천 중지";
   app.innerHTML = `
     <div class="app-shell">
       <aside class="sidebar" aria-label="AI Worker 메뉴">
@@ -128,7 +153,7 @@ function render(view) {
           <div class="page-heading">
             <div>
               <span class="eyebrow">AI WORKER · REVISION ${view.routingRevision}</span>
-              <h2>구역 posterior와 다음 분석 카메라</h2>
+              <h2>관할 내 4구역 조건부 확률과 다음 분석 카메라</h2>
               <p>${escapeHtml(view.mockMeta.scenarioDescription)}. 중앙 서버와 Jetson에는 아무 요청도 보내지 않습니다.</p>
             </div>
             <label>
@@ -139,15 +164,15 @@ function render(view) {
             </label>
           </div>
           <section class="summary-grid" aria-label="확률 요약">
-            <article class="summary-card"><span class="eyebrow">최우선 구역</span><strong>${view.mostLikelyZoneId}구역 · ${formatPercent(view.mostLikelyZoneProbability)}</strong><p>전체 6상태 posterior 중 최댓값</p></article>
-            <article class="summary-card"><span class="eyebrow">다음 분석 카메라</span><strong class="mono">${escapeHtml(view.nextCameraId)}</strong><p>효용 ${nextCamera.utility.toFixed(4)} · EIG ${nextCamera.expectedInformationGain.toFixed(4)}</p></article>
-            <article class="summary-card"><span class="eyebrow">관할 밖 / 미확인</span><strong>${formatPercent(view.outsideProbability)} / ${formatPercent(view.unknownProbability)}</strong><p>네 구역에 억지 배분하지 않는 별도 상태</p></article>
+            <article class="summary-card"><span class="eyebrow">자동 추천 구역</span><strong>${recommendation}</strong><p>관할 내 질량 ${formatPercent(view.jurisdictionProbability)} · 관할 밖 ${formatPercent(view.outsideProbability)} · 정보 부족 ${formatPercent(view.unknownProbability)}</p></article>
+            <article class="summary-card"><span class="eyebrow">다음 분석 카메라</span><strong class="mono">${escapeHtml(nextCameraLabel)}</strong><p>${nextCameraDetail}</p></article>
+            <article class="summary-card"><span class="eyebrow">추천 방식</span><strong>${recommendationMethod}</strong><p>4개 구역 합계 100%, 관리자가 최종 확인</p></article>
             <article class="summary-card"><span class="eyebrow">불확실성 지수</span><strong>${formatPercent(view.uncertaintyIndex)}</strong><p>자연로그 entropy ÷ ln(6), 낮을수록 판단 집중</p></article>
           </section>
           <div class="dashboard-grid">
             <section class="panel" aria-labelledby="zone-map-title">
               <div class="section-heading">
-                <div><h2 id="zone-map-title">4개 구역 확률 지도</h2><p>실제 배치와 같은 2×2 순서를 유지합니다.</p></div>
+                <div><h2 id="zone-map-title">4개 구역 확률 지도</h2><p>관할 내 존재 조건부 확률이며 합계는 100%입니다.</p></div>
                 <span class="status-badge ${statusClass(view.candidatePoolStatus)}">${candidateStatusLabel(view.candidatePoolStatus)}</span>
               </div>
               <div class="zone-grid">${view.zones.map((zone) => zoneCard(zone, view)).join("")}</div>
@@ -162,10 +187,10 @@ function render(view) {
               </section>
               <section class="panel" aria-labelledby="decision-title">
                 <div class="section-heading"><div><h2 id="decision-title">관리자 로컬 판단</h2><p>화면 검증용 상태만 바뀌며 외부 전송은 차단됩니다.</p></div></div>
-                <div class="decision-list">
-                  <button class="decision-option confirm${localDecision === "confirm" ? " selected" : ""}" data-decision="confirm" type="button">후보 확정</button>
-                  <button class="decision-option review${localDecision === "review" ? " selected" : ""}" data-decision="review" type="button">검토 필요</button>
-                  <button class="decision-option reject${localDecision === "reject" ? " selected" : ""}" data-decision="reject" type="button">후보 제외</button>
+                <div class="decision-list" role="group" aria-label="관리자 로컬 판단">
+                  <button class="decision-option confirm${localDecision === "confirm" ? " selected" : ""}" data-decision="confirm" type="button" aria-pressed="${localDecision === "confirm"}"${canDecideCandidate ? "" : " disabled"}>후보 확정</button>
+                  <button class="decision-option review${localDecision === "review" ? " selected" : ""}" data-decision="review" type="button" aria-pressed="${localDecision === "review"}">검토 필요</button>
+                  <button class="decision-option reject${localDecision === "reject" ? " selected" : ""}" data-decision="reject" type="button" aria-pressed="${localDecision === "reject"}"${canDecideCandidate ? "" : " disabled"}>후보 제외</button>
                 </div>
                 <button class="dispatch-button" type="button" disabled>연결 비활성 · Jetson 전환 불가</button>
                 <div class="notice"><strong>사람이 최종 판단</strong><span>모델은 우선순위와 근거를 제공하며 자동 일치는 허용하지 않습니다.</span></div>
@@ -174,7 +199,8 @@ function render(view) {
           </div>
           <section class="panel full-width" aria-labelledby="candidate-title">
             <div class="section-heading"><div><h2 id="candidate-title">후보 근거</h2><p>후보 확률과 구역 존재확률은 서로 다른 값입니다.</p></div><span class="status-badge mock">모의 증거</span></div>
-            <div class="table-scroll">
+            <p class="table-scroll-hint">좁은 화면에서는 표를 좌우로 스크롤해 전체 근거를 확인할 수 있습니다.</p>
+            <div class="table-scroll" tabindex="0" role="region" aria-label="AI Worker 후보 근거 표, 좌우 스크롤 가능">
               <table class="data-table">
                 <caption>AI Worker 후보 근거 목록</caption>
                 <thead><tr><th>이벤트</th><th>구역</th><th>카메라</th><th>동일인 확률</th><th>Likelihood ratio</th><th>우선 등급</th><th>구역 갱신</th></tr></thead>
@@ -183,16 +209,16 @@ function render(view) {
             </div>
           </section>
           <section class="panel full-width" aria-labelledby="experiment-title">
-            <div class="section-heading"><div><h2 id="experiment-title">정책 선택 근거</h2><p>Selection point estimate와 별도 sealed replay 신뢰구간을 함께 확인했습니다.</p></div><span class="status-badge ready">기존 정책 유지</span></div>
+            <div class="section-heading"><div><h2 id="experiment-title">4구역 자동 선택 검증</h2><p>선택용 검증으로 조합을 고른 뒤, 봉인 데이터는 선택된 조합에 한 번만 사용했습니다.</p></div><span class="status-badge review">합성 proxy 통과 · 운영 미승격</span></div>
             <div class="experiment-grid">
-              <div><span class="eyebrow">런타임 확정 정책</span><strong>${policyExperiment.runtimePolicy}</strong><p>Hybrid는 통계적 승격 기준 미충족</p></div>
-              <div><span class="eyebrow">Sealed 해결률</span><strong>${formatPercent(policyExperiment.deployed.resolvedWithinBudgetRate, 2)}</strong><p>${policyExperiment.sealedEpisodes.toLocaleString("ko-KR")}회 proxy replay, 예산 내 해결</p></div>
-              <div><span class="eyebrow">Sealed Top-1</span><strong>${formatPercent(policyExperiment.deployed.finalTop1Accuracy, 2)}</strong><p>모의 4구역 camera-selection 지표</p></div>
-              <div><span class="eyebrow">Hybrid 해결률 차이</span><strong>+${formatPercent(policyExperiment.pairedResolvedDelta95.delta, 3)}p</strong><p>95% CI ${formatPercent(policyExperiment.pairedResolvedDelta95.lower, 3)}p ~ +${formatPercent(policyExperiment.pairedResolvedDelta95.upper, 3)}p, 0 포함</p></div>
+              <div><span class="eyebrow">실험 선택 조합</span><strong>Expected Bayes + Logistic</strong><p>${zoneRegionExperiment.routeCount}개 탐색 방식 × ${zoneRegionExperiment.modelCount}개 모델 비교 · 런타임 미통합</p></div>
+              <div><span class="eyebrow">Sealed Top-1 · 합성 proxy</span><strong>${formatPercent(zoneRegionExperiment.sealedTest.accuracy, 2)}</strong><p>${zoneRegionExperiment.sealedTest.correct.toLocaleString("ko-KR")} / ${zoneRegionExperiment.sealedTest.total.toLocaleString("ko-KR")}건 정답</p></div>
+              <div><span class="eyebrow">Wilson 95% 하한</span><strong>${formatPercent(zoneRegionExperiment.sealedTest.wilson95Lower, 2)}</strong><p>목표 ${formatPercent(zoneRegionExperiment.sealedTest.gate, 0)}보다 ${formatPercent(zoneRegionExperiment.sealedTest.wilson95Lower - zoneRegionExperiment.sealedTest.gate, 2)}p 높음</p></div>
+              <div><span class="eyebrow">증거 범위</span><strong>${zoneRegionExperiment.rowCount.toLocaleString("ko-KR")} proxy 행</strong><p>실제 CCTV 승격 전 독립 track-heldout 재검증 필요</p></div>
             </div>
           </section>
-          <p class="method-note">이 화면의 숫자는 API 스키마와 동일한 deterministic mock입니다. 실제 16카메라 운영 확률은 동기화된 이동·관측 로그로 재보정한 뒤에만 교체할 수 있습니다.</p>
-          <div class="screen-reader-status" aria-live="polite">현재 ${escapeHtml(view.mockMeta.scenarioLabel)}, 선택 구역 ${selectedZoneId}구역, 로컬 판단 ${localDecision}</div>
+          <p class="method-note">표시값은 관할 내 존재를 전제로 4개 구역만 재정규화한 deterministic mock입니다. 91.88%는 합성 topology proxy의 봉인 결과이며 실제 CCTV 일반화 수치가 아닙니다. outside·unknown 상태는 안전 판단을 위해 내부 응답에 유지되고, 운영 승격은 동기화된 이동·관측 로그의 track-heldout 결과로 결정합니다.</p>
+          <div class="screen-reader-status" aria-live="polite">현재 ${escapeHtml(view.mockMeta.scenarioLabel)}, 선택 구역 ${selectedZoneId === null ? "없음" : `${selectedZoneId}구역`}, 로컬 판단 ${decisionLabels[localDecision]}</div>
         </main>
       </div>
     </div>`;
@@ -205,24 +231,33 @@ function bindInteractions() {
     const response = await loadMockScenario(selectedScenario);
     const view = buildDashboardView(response);
     selectedZoneId = view.mostLikelyZoneId;
+    localDecision = "review";
     render(view);
+    document.querySelector("#scenario-select")?.focus();
   });
   document.querySelectorAll("[data-zone-id]").forEach((button) => {
     button.addEventListener("click", async () => {
       selectedZoneId = Number(button.dataset.zoneId);
+      localDecision = "review";
       render(buildDashboardView(await loadMockScenario(selectedScenario)));
+      document.querySelector(`[data-zone-id="${selectedZoneId}"]`)?.focus();
     });
   });
   document.querySelectorAll("[data-decision]").forEach((button) => {
     button.addEventListener("click", async () => {
       localDecision = button.dataset.decision;
       render(buildDashboardView(await loadMockScenario(selectedScenario)));
+      document.querySelector(`[data-decision="${localDecision}"]`)?.focus();
     });
   });
 }
 
 loadMockScenario(selectedScenario)
-  .then((response) => render(buildDashboardView(response)))
+  .then((response) => {
+    const view = buildDashboardView(response);
+    selectedZoneId = view.mostLikelyZoneId;
+    render(view);
+  })
   .catch((error) => {
     app.innerHTML = `<main class="showcase-page"><div class="notice"><strong>화면 초기화 실패</strong><span>${escapeHtml(error.message)}</span></div></main>`;
   });
