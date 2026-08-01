@@ -45,7 +45,10 @@ validation 결과를 test 결과로 쓰지 않는다.
 [`prid2011_solider_open_set_v3_revalidated_summary.json`](../experiments/results/evidence/prid2011_solider_open_set_v3_revalidated_summary.json)이며,
 해시는 replay 결과 JSON에 기록했다.
 
-## 4구역 paired replay
+## 4구역 paired replay (역사적 v1, 최종 판정에 사용하지 않음)
+
+이 절은 seed `20260801`로 수행한 초기 탐색 기록이다. 아래 최종 v3 replay가 이 결과를
+대체했으므로 정책 승격이나 현재 런타임 판정의 근거로 사용하지 않는다.
 
 - 모델 임베딩·공개 ReID 근거 생성: 인증된 Jupyter GPU 서버의 NVIDIA L40S 환경
 - 정책 replay: GPU가 필요 없는 deterministic CPU 계산이며 이번 수정본을 로컬에서
@@ -73,13 +76,18 @@ validation 결과를 test 결과로 쓰지 않는다.
 
 전체 결과와 12개 cell별 수치는
 [`zone_policy_replay_20260801.json`](../experiments/results/zone_policy_replay_20260801.json)에
-있다. mission validator 결과는
-[`zone_policy_risk_mission_validation_20260801.json`](../experiments/results/zone_policy_risk_mission_validation_20260801.json)에 있다.
+있다. 이 초기 replay에 대응하는 mission validator 산출물은 별도로 보존하지 않았다.
+현재의
+[`zone_policy_risk_mission_validation_20260801.json`](../experiments/results/zone_policy_risk_mission_validation_20260801.json)은
+seed `20260806` 최종 v3 replay만 검증하며 이 초기 결과와 연결하지 않는다.
 라이브 API의 세 가지 실패 가설과 curl 관측값은
 [`zone_policy_runtime_audit_20260801.json`](../experiments/results/zone_policy_runtime_audit_20260801.json)에
 기록했다.
 
-## Hybrid EIG 확대 실험과 승격 기각 (2026-08-02)
+## Hybrid EIG 확대 실험과 승격 기각 (역사적 v2, 2026-08-02)
+
+이 절의 seed `20260802` 결과도 후보 폭을 넓히기 위한 중간 실험이다. 최종 승격 판정은
+아래 seed `20260806` v3 원시 paired 증거 재검산만 사용한다.
 
 `deployed_runtime`의 효용과 EIG를 정규화해 각각 25%, 50%, 75% 비중으로 섞은 세 정책을
 추가했다. 같은 episode의 카메라 상태·관측 난수를 여섯 정책에 공유하고, seed를
@@ -181,15 +189,14 @@ scenario/operating-point별 지표와 최종 선택 정책을 다시 계산한�
 SHA-256은
 `cb9ab656127bc6d374d7e34f3985722c35f37ba9d235257b16e8993598752f3e`이다.
 
-동일 시드 `20260806`으로 전체 실험을 세 번 실행한 결과 paired 증거 SHA-256, replay raw
-SHA-256 `20566f5d3b1c7b438a2b8c026aa36efb5b5be36f3baa528b2dd2f20e64afe0e2`,
-전체 출력 로그 SHA-256이 각각 완전히 일치했다. 세 실행 시간은 436.862초,
-437.492초, 436.614초였다.
-명령, 환경, 실행별 출력 digest와 산출물 digest는
+세 로컬 캡처의 전체 출력 로그 SHA-256은 같았고 실행 시간은 436.862초, 437.492초,
+436.614초였다. 다만 첫 두 캡처는 정확한 명령 원문과 실행별 산출물 digest를 보존하지
+않았으므로, 이 기록만으로 세 실행의 명령 및 산출물이 모두 동일했다고 주장하지 않는다.
+세 번째 캡처는 seed `20260806`의 정확한 명령과 명령 SHA-256을 보존했으며, 이 캡처와
+연결된 paired 증거 SHA-256, replay raw SHA-256
+`20566f5d3b1c7b438a2b8c026aa36efb5b5be36f3baa528b2dd2f20e64afe0e2`, canonical SHA-256을
+검증했다. 명령, 환경, 실행별 출력 digest와 세 번째 캡처의 산출물 digest는
 [`zone_policy_replay_run_receipts_20260801.json`](../experiments/results/evidence/zone_policy_replay_run_receipts_20260801.json)에 기록했다. 이 receipt는 저장소에 보존한 로컬 실행 기록이며 보호된 CI의 독립 서명은 아니다.
-첫 두 실행은 당시 캡처 명령의 SHA-256만 보존했고, 세 번째 실행은 정확한 명령 문자열과
-그 문자열의 SHA-256을 함께 보존했다. 따라서 세 실행의 산출물 재현성은 검증하지만 첫
-두 실행의 명령 원문까지 소급 증명한다고 해석하지 않는다.
 
 선정 후보 `hybrid_eig_0_25`의 sealed 해결률은 61.450%, Top-1은 79.400%, 오탐 구역
 활성화율은 0.967%였다. 기존 런타임은 각각 61.433%, 79.283%, 0.933%였다. 해결률
@@ -236,14 +243,14 @@ replay는 공개 ReID 지표의 보수 operating point를 사용한 deterministi
 ## 재현 명령
 
 ```bash
-uv run python scripts/benchmark_zone_probability_policy.py \
+uv run --offline python scripts/benchmark_zone_probability_policy.py \
   --episodes-per-cell 500 \
   --seed 20260806 \
   --public-reid-result experiments/results/evidence/prid2011_solider_open_set_v3_revalidated_summary.json \
   --paired-evidence-output experiments/results/evidence/zone_policy_paired_outcomes_20260801.jsonl.zlib \
   --output experiments/results/zone_policy_risk_replay_large_20260801.json
 
-uv run python scripts/validate_zone_policy_mission.py \
+uv run --offline python scripts/validate_zone_policy_mission.py \
   --result experiments/results/zone_policy_risk_replay_large_20260801.json \
   --output experiments/results/zone_policy_risk_mission_validation_20260801.json
 ```

@@ -17,6 +17,8 @@
     "python": "3.14.6",
     "execution": "cpu-deterministic-policy-replay"
   },
+  "artifactDigestCaptureId": "20260801-183942602-f150f63c",
+  "artifactDigestScope": "Artifact digests are bound only to the third capture, whose exact command is retained.",
   "artifacts": {
     "pairedEvidenceSha256": "cb9ab656127bc6d374d7e34f3985722c35f37ba9d235257b16e8993598752f3e",
     "replayRawSha256": "20566f5d3b1c7b438a2b8c026aa36efb5b5be36f3baa528b2dd2f20e64afe0e2",
