@@ -2,6 +2,12 @@
 
 `compose.local.yml`은 개발자 로컬 인프라용이고, EC2 배포에는 `compose.deploy.yml`을 사용한다.
 
+## dev Tailscale 연동 전제
+
+dev의 원격 실시간 HLS와 Raspberry Pi 5 녹화 업로드는 EC2와 미디어 장비 사이의 Tailscale 연결에 의존하는 목표 구성이다. 장비 태그, 최소 권한 Grants, 설치·검증·복구 절차는 [dev Tailscale 연동 운영](<../docs/Tailscale 연동 운영.md>)을 따른다. master에는 적용하지 않는다.
+
+Tailscale 적용 시 dev MinIO만 EC2 loopback 포트에 publish하고 Tailscale Serve TCP forwarder로 tailnet `9000`에 연결한다. 공인 인터페이스나 EC2 보안 그룹에 MinIO 포트를 공개하지 않는다. 이 Compose·Nginx 변경과 실제 장비 등록은 별도 구현 작업이다.
+
 ## 전체 구조
 
 ```mermaid
@@ -66,14 +72,14 @@ flowchart TB
     InfraOperator -->|"Jenkins 관리"| Jenkins
 ```
 
-외부에 공개되는 포트는 Nginx의 `80`, `443`뿐이다. 백엔드와 DB·RabbitMQ·MinIO는 Docker 내부 네트워크에서만 통신한다.
+외부에 공개되는 포트는 Nginx의 `80`, `443`뿐이다. 백엔드와 DB·RabbitMQ·MinIO는 Docker 내부 네트워크에서 통신한다. dev Tailscale 적용 시 MinIO의 예외 publish도 EC2 loopback으로만 제한한다.
 
 ## 컨테이너 구성
 
 - 외부 공개: `eyesonu-nginx`의 `80`, `443`만 공개
 - dev: 관리자 프론트, 신고자 프론트, 백엔드, MySQL, RabbitMQ, MinIO
 - master: 관리자 프론트, 신고자 프론트, 백엔드, MySQL, RabbitMQ, MinIO
-- 백엔드와 인프라 컨테이너에는 `ports`를 사용하지 않는다.
+- 백엔드와 인프라 컨테이너에는 공인 인터페이스를 향한 `ports`를 사용하지 않는다. dev Tailscale 적용 시 dev MinIO만 loopback 전용 `ports`를 사용한다.
 - dev/master는 Docker 네트워크와 데이터 볼륨을 분리한다.
 
 ## EC2 최초 준비
