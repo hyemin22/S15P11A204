@@ -10,8 +10,8 @@
 
 | 구분 | Jetson Orin Nano | AI Worker |
 |---|---|---|
-| 역할 | 지정된 카메라의 실시간 스트림을 계속 탐색 | 지정된 녹화 파일을 끝이 있는 배치 작업으로 분석하거나 클립 생성 |
-| 작업 단위 | `사건 1건 + 카메라 1대`의 실시간 검색 할당 | `analysis_jobs 1건 + 입력 1건 + 검색 조건 1건` |
+| 역할 | 관할 카메라 최대 4대에서 한 사건의 실시간 스트림 탐색 | 지정된 녹화 파일을 끝이 있는 배치 작업으로 분석하거나 클립 생성 |
+| 작업 단위 | `사건 1건 + Jetson 1대 + 카메라 최대 4대`의 실시간 검색 할당 | `analysis_jobs 1건 + 입력 1건 + 검색 조건 1건` |
 | 작업 수신 | 장치별 RabbitMQ Task Queue | 작업 종류별 RabbitMQ 공용 Task Queue |
 | 제어 수신 | 더 높은 revision의 UPSERT·STOP | Worker 전용 RabbitMQ Control Queue의 취소 명령 |
 | 결과 회신 | Device Key로 인증한 REST API | mTLS 또는 service credential로 인증한 내부 REST API |
@@ -23,7 +23,7 @@ RabbitMQ는 비동기 작업 배포와 즉시 제어에 사용합니다. 결과�
 
 다음 정책을 v1 기본값으로 정합니다.
 
-- Jetson 작업은 `(caseId, cameraId)`별 할당입니다. 카메라 하나의 장애나 재배정이 다른 카메라 작업에 영향을 주지 않습니다.
+- Jetson 작업은 `(caseId, jetsonId)`별 할당이며 카메라 목록은 최대 4대입니다. Jetson 하나에는 활성 사건을 하나만 할당합니다.
 - 실시간 검색 시작과 조건 수정은 최신 전체 스냅샷을 담은 `UPSERT`로 보냅니다. 부분 수정 메시지는 사용하지 않습니다.
 - 후보가 발견되어도 실시간 검색을 자동 종료하지 않습니다. 명시적인 `STOP`, 사건 종료 또는 `validUntil` 도달 때만 종료합니다.
 - AI 녹화 분석은 녹화본 하나와 검색 조건 하나당 `analysis_jobs` 행 하나와 RabbitMQ 작업 하나를 생성합니다.
@@ -66,6 +66,15 @@ sequenceDiagram
 ```
 
 `GET /api/v2/device/realtime-search-assignments`는 Jetson이 세 종류의 결과를 받는 API가 아닙니다. 재시작·재연결 때 Backend의 활성 할당 전체를 가져와 로컬 desired state와 재조정하는 복구 전용 조회 API입니다.
+
+### 2.1 중앙 서버 자동 탐색 흐름
+
+1. 사건 탐색 시작 시 마지막 목격 장소·시각에 해당하는 녹화본 작업을 `LAST_SIGHTING`으로 생성합니다.
+2. 성공한 AI Worker 결과 중 임계값 이상 후보를 공개한 뒤 관측 추정 경로를 갱신합니다.
+3. 최근 경로와 카메라 위·경도로 다음 카메라를 최대 2대 선정하고 예상 도착 전후 구간의 `ROUTE_PREDICTION` 작업을 생성합니다.
+4. 관리자 확정 후보는 별도 확정 경로에 반영하며 수사자료에는 확정 경로와 그 기반 예측만 포함합니다.
+
+Jetson 후보는 `JETSON_REALTIME` 출처로 저장하고 관리자 후보 목록의 최상단에 표시합니다. 출처 우선순위는 관리자 판정 상태와 분리합니다.
 
 ## 3. RabbitMQ 작업·제어 리소스
 
@@ -144,7 +153,7 @@ Routing key는 `task.jetson.{jetsonId}.realtime.upsert.v1`, `messageType`은 `JE
   "schemaVersion": "1.0",
   "messageId": "c2c8d8a0-0e85-4a29-9e34-9bd0f7a5a001",
   "messageType": "JETSON_REALTIME_SEARCH_UPSERT",
-  "jobId": "realtime-101-2",
+  "jobId": "realtime-101-media-gangnam-01",
   "attempt": 1,
   "createdAt": "2026-08-01T10:00:00Z",
   "expiresAt": "2026-08-02T10:00:00Z",
@@ -153,11 +162,12 @@ Routing key는 `task.jetson.{jetsonId}.realtime.upsert.v1`, `messageType`은 `JE
     "jetsonId": "media-gangnam-01",
     "assignmentRevision": 7,
     "caseId": 101,
-    "camera": {
-      "cameraId": 2,
-      "cameraCode": "CAM-001",
-      "streamRef": "mediamtx:CAM-001"
-    },
+    "cameras": [
+      {"cameraId": 1, "cameraCode": "CAM-001", "streamRef": "mediamtx:CAM-001"},
+      {"cameraId": 2, "cameraCode": "CAM-002", "streamRef": "mediamtx:CAM-002"},
+      {"cameraId": 3, "cameraCode": "CAM-003", "streamRef": "mediamtx:CAM-003"},
+      {"cameraId": 4, "cameraCode": "CAM-004", "streamRef": "mediamtx:CAM-004"}
+    ],
     "conditions": [
       {
         "conditionId": 10,
@@ -170,15 +180,15 @@ Routing key는 `task.jetson.{jetsonId}.realtime.upsert.v1`, `messageType`은 `JE
       "modelVersion": "2026.08.1"
     },
     "output": {
-      "framePrefix": "frames/realtime/realtime-101-2/revision-7/",
-      "cropPrefix": "crops/realtime/realtime-101-2/revision-7/"
+      "framePrefix": "frames/realtime/realtime-101-media-gangnam-01/revision-7/",
+      "cropPrefix": "crops/realtime/realtime-101-media-gangnam-01/revision-7/"
     },
     "validUntil": "2026-08-02T10:00:00Z"
   }
 }
 ```
 
-Backend는 사건·조건·카메라 변경을 한 DB 트랜잭션에서 할당 snapshot과 outbox에 저장합니다. `assignmentRevision`은 같은 `jobId`에서 단조 증가하며, Jetson은 더 낮거나 같은 revision을 중복·stale 명령으로 처리합니다.
+Backend는 사건·조건·카메라 목록 변경을 한 DB 트랜잭션에서 할당 snapshot과 outbox에 저장합니다. 카메라는 최대 4대이며 새 사건을 할당하기 전에 기존 활성 사건을 중지해야 합니다. `assignmentRevision`은 같은 `jobId`에서 단조 증가하며, Jetson은 더 낮거나 같은 revision을 중복·stale 명령으로 처리합니다.
 
 ### 5.2 실시간 검색 STOP
 
@@ -189,7 +199,7 @@ Routing key는 `task.jetson.{jetsonId}.realtime.stop.v1`, `messageType`은 `JETS
   "schemaVersion": "1.0",
   "messageId": "4d5d942c-1af8-4f50-b2ba-e13958174350",
   "messageType": "JETSON_REALTIME_SEARCH_STOP",
-  "jobId": "realtime-101-2",
+  "jobId": "realtime-101-media-gangnam-01",
   "attempt": 1,
   "createdAt": "2026-08-01T11:00:00Z",
   "expiresAt": null,
@@ -198,7 +208,6 @@ Routing key는 `task.jetson.{jetsonId}.realtime.stop.v1`, `messageType`은 `JETS
     "jetsonId": "media-gangnam-01",
     "assignmentRevision": 8,
     "caseId": 101,
-    "cameraId": 2,
     "stoppedAt": "2026-08-01T11:00:00Z",
     "reason": "SEARCH_STOPPED"
   }
@@ -211,7 +220,7 @@ STOP은 gate를 닫지 못하거나 desired state를 저장하지 못하면 ACK�
 
 ## 6. Jetson REST 회신 계약
 
-모든 API는 HTTPS와 Device Key 인증을 사용합니다. Backend는 인증된 미디어 서버를 canonical `jetsonId`로 매핑하고, 요청의 `jobId`, 카메라 소유권과 활성 할당 revision을 검증합니다.
+모든 API는 HTTPS와 Device Key 인증을 사용합니다. Backend는 인증된 미디어 서버를 canonical `jetsonId`로 매핑하고, 요청의 `jobId`, 카메라 소유권, 최대 4대의 할당 목록과 활성 revision을 검증합니다.
 
 ### 6.1 명령 적용 상태
 
@@ -261,6 +270,7 @@ X-Device-Key: ...
   "sequence": 17,
   "state": "RUNNING",
   "inferenceGateOpen": true,
+  "activeCameraCount": 4,
   "lastFrameAt": "2026-08-01T10:00:09.950Z",
   "inputFps": 15.1,
   "inferenceFps": 12.8,
@@ -291,10 +301,10 @@ X-Device-Key: ...
   "eventId": "rt-media-gangnam-01-boot5c8f-CAM-001-000044-20260801100312123",
   "assignmentRevision": 7,
   "caseId": 101,
-  "cameraId": 2,
+  "cameraId": 1,
   "cameraCode": "CAM-001",
   "detectedAt": "2026-08-01T10:03:12.123456Z",
-  "frameObjectKey": "frames/realtime/realtime-101-2/revision-7/boot-5c8f2ca4/20260801/100312123.jpg",
+  "frameObjectKey": "frames/realtime/realtime-101-media-gangnam-01/revision-7/boot-5c8f2ca4/20260801/100312123.jpg",
   "frameWidth": 1920,
   "frameHeight": 1080,
   "coordinateSystem": "PIXEL_TOP_LEFT",
@@ -306,16 +316,18 @@ X-Device-Key: ...
       "trackId": "44",
       "conditionId": 10,
       "similarity": 0.86,
-      "cropObjectKey": "crops/realtime/realtime-101-2/revision-7/boot-5c8f2ca4/44.jpg",
+      "cropObjectKey": "crops/realtime/realtime-101-media-gangnam-01/revision-7/boot-5c8f2ca4/44.jpg",
       "boundingBox": {"x": 631, "y": 122, "width": 284, "height": 771}
     }
   ]
 }
 ```
 
-`assignmentRevision`은 후보 생성 당시 `appliedRevision`과 같아야 하고 `inferenceGateOpen=true`여야 합니다. Backend는 현재 revision 또는 직전 revision의 `detectedAt <= gateClosedAt`인 in-flight 후보만 허용합니다. STOP 이후에는 `detectedAt <= stoppedAt`인 지연 후보만 late arrival로 저장합니다.
+`assignmentRevision`은 후보 생성 당시 `appliedRevision`과 같아야 하고 `inferenceGateOpen=true`여야 합니다. `cameraId`는 해당 할당의 카메라 목록에 포함되어야 합니다. Backend는 현재 revision 또는 직전 revision의 `detectedAt <= gateClosedAt`인 in-flight 후보만 허용합니다. STOP 이후에는 `detectedAt <= stoppedAt`인 지연 후보만 late arrival로 저장합니다.
 
 새 이벤트는 `201`, 동일 `eventId`와 동일 payload는 `200`과 `duplicate=true`, 동일 `eventId`의 다른 payload는 `409 EVENT_PAYLOAD_CONFLICT`입니다. 기존 `/api/v1/device/candidate-events`는 전환 기간에만 legacy 호환용으로 유지합니다.
+
+접수된 후보는 `source=JETSON_REALTIME`로 저장합니다. 이 출처는 관리자 판정과 별개이며 관리자 후보 목록에서 항상 녹화 분석 후보보다 먼저 정렬합니다.
 
 ### 6.4 활성 할당 복구 조회
 
@@ -346,7 +358,16 @@ Routing key는 `task.ai.recording.execute.v1`, `messageType`은 `AI_RECORDING_AN
   "payload": {
     "caseId": 101,
     "recordingId": 5501,
-    "cameraId": 2,
+    "cameraId": 1,
+    "trigger": {
+      "type": "ROUTE_PREDICTION",
+      "sourceCandidateIds": [8990, 9001],
+      "predictedCameraRank": 1
+    },
+    "searchWindow": {
+      "from": "2026-08-01T09:20:00Z",
+      "to": "2026-08-01T09:40:00Z"
+    },
     "input": {
       "objectKey": "recordings/CAM-001/2026/08/01/09/segment.mp4",
       "sha256": "4a44dc15364204a80fe80e9039455cc1608281820fe2b24e39da33aee0c16e99"
@@ -369,7 +390,7 @@ Routing key는 `task.ai.recording.execute.v1`, `messageType`은 `AI_RECORDING_AN
 }
 ```
 
-현재 녹화 테이블에 codec, FPS와 해상도가 없으므로 이를 필수 작업 필드로 두지 않습니다. Worker가 FFprobe로 확인하고 성공 manifest에 기록합니다.
+`trigger.type`은 최초 탐색의 `LAST_SIGHTING` 또는 후속 탐색의 `ROUTE_PREDICTION`입니다. 후속 작업은 예측 카메라 순위와 원인이 된 후보 ID를 포함하며, Worker는 `searchWindow` 구간만 분석합니다. 현재 녹화 테이블에 codec, FPS와 해상도가 없으므로 이를 필수 작업 필드로 두지 않고 Worker가 FFprobe로 확인해 성공 manifest에 기록합니다.
 
 ### 7.2 실행 claim
 
@@ -453,7 +474,7 @@ Content-Type: application/json
       "candidateKey": "recording-5501-track-44-1530123",
       "caseId": 101,
       "recordingId": 5501,
-      "cameraId": 2,
+      "cameraId": 1,
       "conditionId": 10,
       "detectedAt": "2026-08-01T09:25:30.123Z",
       "frameObjectKey": "analysis/analysis-9001/attempt-1/frames/event-0042.jpg",
@@ -471,7 +492,7 @@ Content-Type: application/json
 }
 ```
 
-Backend는 후보를 곧바로 공개 `candidate_events`에 넣지 않고 `(jobId, attempt, eventId)`가 UNIQUE인 staging에 저장합니다. 응답은 각 event의 `CREATED`, `DUPLICATE`, `CONFLICT` 결과를 포함합니다. 동일 `eventId`와 같은 canonical payload는 성공한 중복이고, 다른 payload는 `409 EVENT_PAYLOAD_CONFLICT`입니다.
+Backend는 후보를 곧바로 공개 `candidate_events`에 넣지 않고 `(jobId, attempt, eventId)`가 UNIQUE인 staging에 저장합니다. 응답은 각 event의 `CREATED`, `DUPLICATE`, `CONFLICT` 결과를 포함합니다. 동일 `eventId`와 같은 canonical payload는 성공한 중복이고, 다른 payload는 `409 EVENT_PAYLOAD_CONFLICT`입니다. 성공 attempt의 후보만 `source=RECORDING_ANALYSIS`로 공개하고, 임계값 이상 후보로 관측 추정 경로와 후속 작업을 갱신합니다.
 
 ### 7.5 종단 결과 접수
 
@@ -701,17 +722,18 @@ search.target.recording.queue.dlq
 | 영역 | 필요한 변경 |
 |---|---|
 | Jetson 식별 | routing용 canonical ID 저장; 필요하면 `jetson_devices`, `camera_jetson_assignments` 추가 |
-| 실시간 할당 | `jobId`, desired/applied revision, gate 시각과 직전 revision grace 저장 |
+| 실시간 할당 | Jetson별 활성 사건 1건, 카메라 최대 4대, revision과 gate 시각 저장 |
 | RabbitMQ | 장치별 Jetson Queue, AI 작업 Queue, Worker Control Queue와 Task retry/DLQ 선언 |
 | Task outbox | 사건·할당·분석 작업 변경과 Task 발행을 같은 DB 트랜잭션으로 저장 |
 | Jetson REST | v2 status·progress·candidate·assignment snapshot API와 HTTP 멱등 receipt 구현 |
 | Worker 보안 | 내부 API 전용 인증 체인과 인증 주체→canonical `workerId` 매핑 |
 | AI lease | claim·renew, progress, 취소 CAS와 watchdog 구현 |
 | AI REST | candidate staging과 단일 terminal result receipt 구현 |
-| `analysis_jobs` | attempt, worker/execution, lease, progress, cancel, terminal receipt/fingerprint, finalization 필드 추가 |
+| `analysis_jobs` | trigger type·후보, 예상 카메라 순위·탐색 구간과 attempt·lease·terminal 필드 추가 |
 | AI attempt 이력 | `(job_id, attempt)` UNIQUE인 불변 실행 이력 저장 |
 | 후보 staging | `(job_id, attempt, event_id)` UNIQUE, payload fingerprint와 승격·폐기 상태 저장 |
 | 후보 추적성 | source, job, recording, condition, candidate key, tracker session, model version 저장 |
+| 경로·예측 | 관측 추정 경로와 확정 경로 분리, 카메라 위·경도 기반 다음 카메라 최대 2대 선정 |
 
 AI 후보를 현재 `CandidateEventCommandService`에 직접 넣지 않습니다. 현재 서비스는 미디어 서버 Device principal과 사건 상태를 전제로 하므로 AI 전용 내부 진입점에서 attempt staging에 저장하고 성공 확정 때 공통 후보 저장 로직으로 승격합니다.
 
@@ -726,11 +748,13 @@ Jetson v2 후보 API는 사건 화면 상태만 검사하지 않고 해당 `jobI
 5. Worker 인증, claim·lease, candidate staging, terminal result receipt와 finalizer를 구현합니다.
 6. 외부 AI Worker를 배포하기 전에 Backend 내부 `RecordingAnalysisJobListener`의 자동 소비를 중단합니다.
 7. 기존 녹화 분석 outbox payload를 전체 작업 snapshot 계약으로 확장하고 AI Worker가 Queue를 소비하게 합니다.
-8. 처리량·중복·DLQ·REST 장애·재연결 시험 후 legacy `search.target.realtime.queue`와 v1 Jetson API의 제거 일정을 결정합니다.
+8. 최초 목격 작업과 경로 기반 후속 작업 생성, Jetson 4개 스트림·단일 사건 제한을 검증합니다.
+9. 처리량·중복·DLQ·REST 장애·재연결 시험 후 legacy `search.target.realtime.queue`와 v1 Jetson API의 제거 일정을 결정합니다.
 
 ## 11. 완료 기준
 
-- 사건·조건·카메라 변경 시 영향받는 Jetson의 전용 Queue에 올바른 작업이 발행됩니다.
+- Jetson 하나에는 사건 하나와 카메라 최대 4대가 할당되고 다른 사건의 동시 실행이 차단됩니다.
+- 마지막 목격 기준 최초 작업과 관측 추정 경로 기반 다음 카메라 최대 2대의 후속 작업이 발행됩니다.
 - 같은 RabbitMQ 작업이 재전달돼도 중복 실행이 발생하지 않고 낮은 revision이 최신 상태를 되돌리지 않습니다.
 - Jetson의 명령 상태, 진행 상태와 후보가 각각의 REST 쓰기 API로 전달됩니다.
 - `GET /api/v2/device/realtime-search-assignments`는 활성 할당 복구에만 사용됩니다.
@@ -741,6 +765,8 @@ Jetson v2 후보 API는 사건 화면 상태만 검사하지 않고 해당 `jobI
 - 종단 결과가 접수된 뒤 lease가 만료돼도 `WORKER_LOST` 재시도가 생성되지 않습니다.
 - 실행 중 취소는 Control Queue로 즉시 통지되고 lease 응답으로도 복구됩니다.
 - Jetson과 AI 후보는 `eventId`로 전송 중복을 제거하고 AI 후보는 성공 attempt만 공개됩니다.
+- Jetson 후보는 관리자 목록 최상단에 표시되고 관측 추정 경로와 확정 경로는 분리됩니다.
+- 수사자료에는 확정 경로와 그 경로를 기반으로 한 예측 결과만 포함됩니다.
 - 이미지·영상·manifest 바이너리는 메시지나 REST body에 들어가지 않고 Object Storage key와 검증 정보만 전달됩니다.
 - 네트워크 오류·`429`·`5xx`는 local outbox에서 재시도되고 영구 `4xx`는 격리·경보됩니다.
 - 외부 장치는 Tailscale 또는 사설망, TLS와 최소 권한 계정으로만 RabbitMQ·Backend·Object Storage에 접근합니다.

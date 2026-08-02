@@ -65,10 +65,10 @@
 | `GET` | `/admin/cases/{caseId}/cameras` | 사건의 탐색 카메라 목록 | `caseId` | `200`, `404` |
 | `POST` | `/admin/cases/{caseId}/cameras` | 탐색 카메라 추가·재활성화 | `cameraIds` | `200`, `400`, `404` |
 | `DELETE` | `/admin/cases/{caseId}/cameras/{cameraId}` | 탐색 카메라 제외 | `caseId`, `cameraId` | `204`, `404` |
-| `GET` | `/admin/cases/{caseId}/candidates` | 사건 후보 목록 | 판정 상태, 카메라, 탐지 기간, 최소 유사도, 페이지 조건 | `200`, `400`, `404` |
+| `GET` | `/admin/cases/{caseId}/candidates` | 사건 후보 목록 | 출처, 판정 상태, 카메라, 탐지 기간, 최소 유사도, 페이지 조건 | `200`, `400`, `404` |
 | `GET` | `/admin/candidates/{candidateId}` | 후보 상세 | `candidateId` | `200`, `404` |
 | `PATCH` | `/admin/candidates/{candidateId}/review` | 후보 판정 | `reviewStatus`, `reviewComment`, `version` | `200`, `400`, `404`, `409` |
-| `GET` | `/admin/cases/{caseId}/route` | 확정 후보 기반 동선 조회 | `from`, `to` | `200`, `400`, `404` |
+| `GET` | `/admin/cases/{caseId}/route` | 관측 추정·확정 경로와 예상 카메라 조회 | `from`, `to` | `200`, `400`, `404` |
 
 ### 2.3 미디어 서버·카메라·녹화·장치
 
@@ -94,7 +94,7 @@
 
 | 메서드 | 경로 | 설명 | 주요 요청·필터 | 주요 응답 |
 | --- | --- | --- | --- | --- |
-| `POST` | `/admin/cases/{caseId}/analysis-jobs` | 녹화 영상 분석 작업 생성 | 작업 유형, 탐색 조건, 녹화 ID 목록 | `202`, `400`, `404`, `409` |
+| `POST` | `/admin/cases/{caseId}/analysis-jobs` | 관리자 보완용 녹화 분석 작업 생성 | 작업 유형, 탐색 조건, 녹화 ID 목록 | `202`, `400`, `404`, `409` |
 | `GET` | `/admin/cases/{caseId}/analysis-jobs` | 사건별 분석 작업 목록 | 상태, 작업 유형, 페이지 조건 | `200`, `404` |
 | `GET` | `/admin/analysis-jobs/{jobId}` | 분석 작업 상세 | `jobId` | `200`, `404` |
 | `POST` | `/admin/analysis-jobs/{jobId}/retry` | 실패 작업 재시도 | `jobId` | `202`, `404`, `409` |
@@ -268,8 +268,10 @@
 | `MediaServerStatus` | `ACTIVE`, `INACTIVE`, `REVOKED` |
 | `CameraStatus` | `ONLINE`, `OFFLINE`, `ERROR` |
 | `ReviewStatus` | `PENDING`, `KEPT`, `CONFIRMED`, `REJECTED` |
+| `CandidateSource` | `JETSON_REALTIME`, `RECORDING_ANALYSIS` |
 | `ClipStatus` | `PENDING`, `PROCESSING`, `READY`, `FAILED` |
 | `AnalysisJobType` | `RECORDING_ANALYSIS`, `CLIP_GENERATION` |
+| `AnalysisJobTriggerType` | `LAST_SIGHTING`, `ROUTE_PREDICTION`, `ADMIN_MANUAL` |
 | `AnalysisJobStatus` | `QUEUED`, `RUNNING`, `SUCCEEDED`, `FAILED`, `CANCELLED` |
 
 ### 4.3 기타 상태 전이
@@ -712,11 +714,11 @@
 
 | 메서드 | 경로 | 설명 | 주요 요청·필터 | 주요 응답 |
 | --- | --- | --- | --- | --- |
-| `GET` | `/admin/cases/{caseId}/candidates` | 사건 후보 목록 | `reviewStatus`, `cameraId`, `detectedFrom`, `detectedTo`, `minSimilarity`, 페이지 조건 | `200`, `400`, `404` |
+| `GET` | `/admin/cases/{caseId}/candidates` | 사건 후보 목록 | `source`, `reviewStatus`, `cameraId`, `detectedFrom`, `detectedTo`, `minSimilarity`, 페이지 조건 | `200`, `400`, `404` |
 | `GET` | `/admin/candidates/{candidateId}` | 후보 상세 | Path: `candidateId` | `200`, `404` |
 | `PATCH` | `/admin/candidates/{candidateId}/review` | 후보 판정 | `reviewStatus`, `reviewComment`, `version` | `200`, `400`, `404`, `409` |
 
-목록 기본 정렬은 `detectedTime,desc`이다.
+`source`는 `JETSON_REALTIME` 또는 `RECORDING_ANALYSIS`이다. 목록은 관리자 판정 상태와 무관하게 `JETSON_REALTIME` 후보를 먼저 표시하고, 같은 출처 안에서는 `detectedTime,desc`로 정렬한다.
 
 후보 판정 요청:
 
@@ -745,6 +747,7 @@
     },
     "detectedTime": "2026-07-20T02:00:12Z",
     "similarity": 0.8421,
+    "source": "JETSON_REALTIME",
     "imageUrl": "https://media.example.com/signed/...",
     "clipUrl": "https://media.example.com/signed/...",
     "clipStatus": "READY",
@@ -764,7 +767,7 @@
 - `CONFIRMED` 판정은 사건 상태를 자동 종료하지 않는다.
 - 판정 및 재판정은 관리자, 판정 시각, 의견과 변경 전후 상태를 감사 로그에 남긴다.
 
-### 6.5 확정 동선 조회
+### 6.5 경로 및 다음 예상 카메라 조회
 
 `GET /api/v1/admin/cases/{caseId}/route`
 
@@ -777,40 +780,13 @@
 | `from` | 아니요 | 조회 시작 시각 |
 | `to` | 아니요 | 조회 종료 시각 |
 
-응답은 `reviewStatus=CONFIRMED`인 후보만 `detectedTime,asc` 순서로 반환한다.
+| 응답 필드 | 설명 |
+| --- | --- |
+| `estimatedRoute` | 유사도 임계값 이상의 녹화본 후보를 `detectedTime,asc`로 연결한 내부 탐색용 관측 추정 경로 |
+| `confirmedRoute` | `reviewStatus=CONFIRMED`인 후보만 시간순으로 연결한 확정 경로 |
+| `predictedCameras` | 최근 경로와 실제 위·경도를 기준으로 선정한 다음 카메라 최대 2대 |
 
-```json
-{
-  "timestamp": "2026-07-20T02:20:00Z",
-  "data": {
-    "caseId": 101,
-    "latestSighting": {
-      "candidateId": 9001,
-      "detectedTime": "2026-07-20T02:00:12Z",
-      "latitude": 37.5020000,
-      "longitude": 127.0410000
-    },
-    "sightings": [
-      {
-        "candidateId": 8990,
-        "detectedTime": "2026-07-20T01:45:10Z",
-        "cameraName": "Zone A 복도",
-        "latitude": 37.5015000,
-        "longitude": 127.0402000,
-        "imageUrl": "https://media.example.com/signed/..."
-      },
-      {
-        "candidateId": 9001,
-        "detectedTime": "2026-07-20T02:00:12Z",
-        "cameraName": "Zone B 출입구",
-        "latitude": 37.5020000,
-        "longitude": 127.0410000,
-        "imageUrl": "https://media.example.com/signed/..."
-      }
-    ]
-  }
-}
-```
+각 경로 지점은 `candidateId`, `detectedTime`, 카메라 ID·이름·위·경도와 `imageUrl`을 포함한다. 예상 카메라는 `cameraId`, `rank`, 위·경도, `searchFrom`, `searchTo`, 예측 기준 경로를 포함한다. 수사자료에는 `confirmedRoute`와 이를 기반으로 계산한 예측 결과만 사용한다.
 
 ---
 
@@ -1379,6 +1355,7 @@ Content-Type: application/json
 - `candidate_events`에는 이벤트 단위의 `eventId`, 사건, 카메라, 탐지 시각, 원본 프레임 키를 저장한다.
 - `candidate_event_detections`에는 이벤트 안의 각 탐지 결과와 bounding box를 저장한다.
 - 동일 `caseId + cameraId + trackId`가 짧은 시간 동안 반복되면 `candidates`의 `firstDetectedAt`, `lastDetectedAt`, `bestSimilarity`, `averageSimilarity`, `detectionCount`를 갱신하여 하나의 후보로 병합한다.
+- 이 Device API로 생성된 후보의 출처는 `JETSON_REALTIME`로 저장하며 관리자 목록에서 항상 녹화본 후보보다 먼저 정렬한다.
 - 후보 병합은 `version` 기반 낙관적 락으로 동시 수정을 제어한다.
 
 검증 순서:
@@ -1410,7 +1387,7 @@ Jetson은 후보 탐지를 수행하고 해당 카메라를 관리하는 미디�
 
 | 메서드 | 경로 | 인증 | 설명 | 주요 응답 |
 | --- | --- | --- | --- | --- |
-| `POST` | `/admin/cases/{caseId}/analysis-jobs` | ADMIN 세션 | 녹화 영상 분석 작업 생성 | `202`, `400`, `404`, `409` |
+| `POST` | `/admin/cases/{caseId}/analysis-jobs` | ADMIN 세션 | 관리자 보완용 녹화 분석 작업 생성 | `202`, `400`, `404`, `409` |
 | `GET` | `/admin/cases/{caseId}/analysis-jobs` | ADMIN 세션 | 사건별 분석 작업 목록 | `200`, `404` |
 | `GET` | `/admin/analysis-jobs/{jobId}` | ADMIN 세션 | 작업 상세 조회 | `200`, `404` |
 | `POST` | `/admin/analysis-jobs/{jobId}/retry` | ADMIN 세션 | 실패 작업 재시도 | `202`, `404`, `409` |
@@ -1427,6 +1404,9 @@ Jetson은 후보 탐지를 수행하고 해당 카메라를 관리하는 미디�
 
 - `recordingIds`를 생략하면 사건의 활성 카메라와 탐색 시간 범위에 포함되며 등록 및 저장소 검증이 끝난 녹화본을 서버가 선정한다.
 - 선택된 각 녹화본마다 `ANALYSIS_JOBS`를 생성하며, 응답에는 생성된 작업 ID 배열을 반환한다.
+- 사건 탐색 시작 시에는 마지막 목격 장소·시각을 기준으로 `LAST_SIGHTING` 작업을 중앙 서버가 자동 생성한다.
+- 녹화본 후보로 관측 추정 경로가 갱신되면 위·경도 기준 다음 카메라를 최대 2대 선정하고, 예상 도착 시각 전후 구간에 `ROUTE_PREDICTION` 작업을 자동 생성한다.
+- 관리자 API로 생성한 작업은 `ADMIN_MANUAL`이며 자동 작업의 트리거 정보는 클라이언트가 지정할 수 없다.
 - 사건이 `CLOSED`이면 작업을 생성할 수 없다.
 - `retry`는 `FAILED` 상태에서만 허용하며, `retryCount`를 증가시키고 오류 메시지를 유지한 채 `QUEUED`로 전환한다.
 
@@ -1439,6 +1419,10 @@ Jetson은 후보 탐지를 수행하고 해당 카메라를 관리하는 미디�
 | `recordingId` | long, nullable | 녹화본 분석 시 대상 ID |
 | `candidateId` | long, nullable | 클립 생성 시 후보 ID |
 | `jobType` | AnalysisJobType | 작업 종류 |
+| `triggerType` | AnalysisJobTriggerType | `LAST_SIGHTING`, `ROUTE_PREDICTION`, `ADMIN_MANUAL` |
+| `triggerCandidateIds` | long[] | 경로 예측 작업을 발생시킨 후보 ID 목록 |
+| `predictedCameraRank` | integer, nullable | 다음 예상 카메라 순위, 최대 2 |
+| `searchFrom`, `searchTo` | datetime, nullable | 녹화 분석 시 AI Worker가 탐색할 시간 구간 |
 | `status` | AnalysisJobStatus | 작업 상태 |
 | `retryCount` | integer | 재시도 횟수 |
 | `errorMessage` | string, nullable | 최근 실패 원인 |
@@ -1501,8 +1485,8 @@ Jetson은 후보 탐지를 수행하고 해당 카메라를 관리하는 미디�
 | `CAMERAS` | 관리자 카메라 관리, Heartbeat, 후보 이벤트 | 미디어 서버 소속이며 녹화·후보의 촬영 카메라 |
 | `CASE_CAMERAS` | 사건별 카메라 지정·제외 | `CASES N:M CAMERAS` 연결 및 활성 여부 |
 | `RECORDINGS` | 업로드 완료 객체의 HEAD/stat 검증 후 메타데이터 등록, 관리자 녹화 조회 | `CAMERAS 1:N RECORDINGS` |
-| `CANDIDATES` | 후보 이벤트 등록, 관리자 후보 조회·판정, 동선 | 사건·카메라·검토 관리자 참조 |
-| `ANALYSIS_JOBS` | 분석 작업 생성·조회·재시도, 클립 생성 내부 처리 | 사건 및 녹화본 또는 후보 참조 |
+| `CANDIDATES` | 후보 이벤트 등록, 출처별 우선 조회·판정, 경로 | 사건·카메라·검토 관리자와 탐지 출처 참조 |
+| `ANALYSIS_JOBS` | 최초·경로 기반 자동 작업, 관리자 보완 작업, 조회·재시도 | 사건·녹화본·트리거 후보와 탐색 구간 참조 |
 | `AUDIT_LOGS` | 감사 로그 조회, 모든 주요 변경의 내부 기록 | 관리자·사건과 선택적 연결 |
 
 `MEDIA_SERVERS` 주요 컬럼:
