@@ -65,10 +65,12 @@
 | `GET` | `/admin/cases/{caseId}/cameras` | 사건의 탐색 카메라 목록 | `caseId` | `200`, `404` |
 | `POST` | `/admin/cases/{caseId}/cameras` | 탐색 카메라 추가·재활성화 | `cameraIds` | `200`, `400`, `404` |
 | `DELETE` | `/admin/cases/{caseId}/cameras/{cameraId}` | 탐색 카메라 제외 | `caseId`, `cameraId` | `204`, `404` |
+| `GET` | `/admin/candidates` | 전체 사건 후보 목록 | 선택적 `caseId`, 출처, 판정 상태, 카메라, 탐지 기간, 최소 유사도, 페이지·정렬 조건 | `200`, `304`, `400` |
 | `GET` | `/admin/cases/{caseId}/candidates` | 사건 후보 목록 | 출처, 판정 상태, 카메라, 탐지 기간, 최소 유사도, 페이지 조건 | `200`, `400`, `404` |
 | `GET` | `/admin/candidates/{candidateId}` | 후보 상세 | `candidateId` | `200`, `404` |
-| `PATCH` | `/admin/candidates/{candidateId}/review` | 후보 판정 | `reviewStatus`, `reviewComment`, `version` | `200`, `400`, `404`, `409` |
-| `GET` | `/admin/cases/{caseId}/route` | 관측 추정·확정 경로와 예상 카메라 조회 | `from`, `to` | `200`, `400`, `404` |
+| `PATCH` | `/admin/candidates/{candidateId}/review` | 탐지 근거 기반 후보 판정 | `reviewStatus`, `reviewComment`, `evidenceDetectionId`, `version` | `200`, `400`, `404`, `409` |
+| `GET` | `/admin/candidates/{candidateId}/media/{crop\|frame\|clip}` | 후보 미디어 리다이렉트 | 후보·미디어 소유 관계 | `302`, `400`, `404`, `503` |
+| `GET` | `/admin/candidates/{candidateId}/detections/{detectionId}/media/{crop\|frame}` | 탐지 미디어 리다이렉트 | 후보·탐지 소유 관계 | `302`, `400`, `404`, `503` |
 
 ### 2.3 미디어 서버·카메라·녹화·장치
 
@@ -223,8 +225,8 @@
 
 - `password`, `photoS3Key`, `imageS3Key`, `clipS3Key`, `objectKey`, `s3Key`, `rtspUrl`, `deviceKeyHash`는 외부 응답에 노출하지 않는다.
 - Device Key 원문은 미디어 서버 등록·키 교체 응답에서만 한 번 반환하며 이후 다시 조회할 수 없다.
-- 사진·후보 이미지·클립은 만료 시간이 있는 `photoUrl`, `imageUrl`, `clipUrl`로 반환한다. 녹화 `videoUrl`은 관리자 상세 응답에만 포함한다.
-- URL 만료 시 리소스를 다시 조회해 새로운 URL을 발급받는다.
+- 사건 사진은 만료 시간이 있는 `photoUrl`로 반환하고 녹화 `videoUrl`은 관리자 상세 응답에만 포함한다. 만료 시 리소스를 다시 조회한다.
+- 후보 `imageUrl`, `frameUrl`, `clipUrl`은 안정적인 인증 API 경로다. 호출할 때마다 후보·탐지 소유 관계를 검증한 뒤 짧은 만료시간의 presigned URL로 `302` 리다이렉트한다.
 - 지원 이미지 형식은 JPEG·PNG·WebP, 녹화 생성 주체가 업로드하는 영상 형식은 MP4(H.264)를 기본으로 한다. 녹화 등록 API는 `.mp4` 객체 키와 저장소 메타데이터만 검증하며 파일 본문을 내려받거나 H.264 코덱을 검사하지 않는다.
 - 사건 사진은 최대 10 MiB이며 선언된 Content-Type과 실제 JPEG·PNG·WebP 파일 시그니처가 일치해야 한다.
 - 파일 크기 제한은 배포 환경 설정값을 따른다. 녹화는 local/test에서 5 GiB를 사용하고 prod에서는 `RECORDING_MAX_FILE_SIZE_BYTES`를 필수로 지정하며, HEAD/stat에서 확인한 실제 크기가 제한을 초과하면 `413 FILE_TOO_LARGE`를 반환한다.
@@ -268,7 +270,7 @@
 | `MediaServerStatus` | `ACTIVE`, `INACTIVE`, `REVOKED` |
 | `CameraStatus` | `ONLINE`, `OFFLINE`, `ERROR` |
 | `ReviewStatus` | `PENDING`, `KEPT`, `CONFIRMED`, `REJECTED` |
-| `CandidateSource` | `JETSON_REALTIME`, `RECORDING_ANALYSIS` |
+| `CandidateSource` | `JETSON_REALTIME`, `RECORDING_ANALYSIS`, `LEGACY_UNKNOWN` |
 | `ClipStatus` | `PENDING`, `PROCESSING`, `READY`, `FAILED` |
 | `AnalysisJobType` | `RECORDING_ANALYSIS`, `CLIP_GENERATION` |
 | `AnalysisJobTriggerType` | `LAST_SIGHTING`, `ROUTE_PREDICTION`, `ADMIN_MANUAL` |
@@ -714,11 +716,33 @@
 
 | 메서드 | 경로 | 설명 | 주요 요청·필터 | 주요 응답 |
 | --- | --- | --- | --- | --- |
+| `GET` | `/admin/candidates` | 전체 사건 후보 목록 | 선택적 `caseId`, `source`, `reviewStatus`, `cameraId`, `detectedFrom`, `detectedTo`, `minSimilarity`, 페이지·정렬 조건 | `200`, `304`, `400` |
 | `GET` | `/admin/cases/{caseId}/candidates` | 사건 후보 목록 | `source`, `reviewStatus`, `cameraId`, `detectedFrom`, `detectedTo`, `minSimilarity`, 페이지 조건 | `200`, `400`, `404` |
 | `GET` | `/admin/candidates/{candidateId}` | 후보 상세 | Path: `candidateId` | `200`, `404` |
-| `PATCH` | `/admin/candidates/{candidateId}/review` | 후보 판정 | `reviewStatus`, `reviewComment`, `version` | `200`, `400`, `404`, `409` |
+| `PATCH` | `/admin/candidates/{candidateId}/review` | 후보 판정 | `reviewStatus`, `reviewComment`, `evidenceDetectionId`, `version` | `200`, `400`, `404`, `409` |
+| `GET` | `/admin/candidates/{candidateId}/media/{mediaType}` | 후보 대표 미디어 | `mediaType`: `crop`, `frame`, `clip` | `302`, `400`, `404`, `503` |
+| `GET` | `/admin/candidates/{candidateId}/detections/{detectionId}/media/{mediaType}` | 개별 탐지 미디어 | `mediaType`: `crop`, `frame` | `302`, `400`, `404`, `503` |
 
-`source`는 `JETSON_REALTIME` 또는 `RECORDING_ANALYSIS`이다. 목록은 관리자 판정 상태와 무관하게 `JETSON_REALTIME` 후보를 먼저 표시하고, 같은 출처 안에서는 `detectedTime,desc`로 정렬한다.
+두 목록 URL은 같은 응답 계약과 필터를 사용한다. 사건 전용 URL은 사건이 없으면 `404 RESOURCE_NOT_FOUND`를 반환한다. 기본 정렬은 판정 상태와 무관하게 `JETSON_REALTIME → RECORDING_ANALYSIS → LEGACY_UNKNOWN`이며, 출처 안에서는 `lastDetectedAt DESC, id DESC`다. 정렬 필드는 `lastDetectedAt`, `firstDetectedAt`, `bestSimilarity`, `createdAt`, 방향은 `asc` 또는 `desc`만 허용하며 출처 우선순위는 항상 유지한다.
+
+목록은 안정적인 same-origin 미디어 URL을 반환하고 `ETag`, `Cache-Control: private, no-cache, must-revalidate`를 적용한다. 클라이언트는 직전 `ETag`를 `If-None-Match`로 보내며 변경이 없으면 `304 Not Modified`를 받는다. 목록·상세·탐지 응답에는 `frameObjectKey`, `cropObjectKey`, `clipObjectKey`를 포함하지 않는다.
+
+주요 후보 응답 필드:
+
+| 필드 | 설명 |
+| --- | --- |
+| `source` | `JETSON_REALTIME`, `RECORDING_ANALYSIS`, `LEGACY_UNKNOWN` |
+| `cameraId`, `cameraCode`, `cameraName` | 탐지 카메라 식별 정보 |
+| `cameraLatitude`, `cameraLongitude`, `cameraAddress` | WGS84 좌표와 주소 |
+| `firstDetectedAt`, `lastDetectedAt` | 후보 병합 구간의 최초·최종 탐지 시각(UTC) |
+| `bestSimilarity`, `averageSimilarity`, `detectionCount` | 탐지 집계 |
+| `representativeDetectionId` | 최고 유사도, 최신 탐지 시각, 큰 detection ID 순으로 선정한 대표 탐지 |
+| `reviewedDetectionId` | 관리자가 판정 근거로 선택한 immutable 탐지 |
+| `imageUrl`, `frameUrl`, `clipUrl` | 인증된 백엔드 미디어 URL. 미디어가 없으면 `null` |
+| `reviewStatus`, `reviewComment`, `reviewedBy`, `reviewedAt` | 현재 판정과 감사 가능한 판정 정보 |
+| `reviewEvidenceComplete` | 과거 판정에 immutable 근거가 남아 있는지 여부 |
+| `version` | 판정 CAS 버전. 장치 탐지 누적에서는 증가하지 않음 |
+| `detections` | 상세 응답의 탐지 이력. `id`, `eventId`, `detectedAt`, `trackId`, `similarity`, 구조화된 `boundingBox`, `imageUrl`, `frameUrl` 포함 |
 
 후보 판정 요청:
 
@@ -726,6 +750,7 @@
 {
   "reviewStatus": "CONFIRMED",
   "reviewComment": "신고 사진의 의상과 소지품이 일치함",
+  "evidenceDetectionId": 1204,
   "version": 3
 }
 ```
@@ -738,55 +763,72 @@
   "data": {
     "id": 9001,
     "caseId": 101,
-    "camera": {
-      "id": 2,
-      "cameraName": "Zone B 출입구",
-      "latitude": 37.5020000,
-      "longitude": 127.0410000,
-      "address": "서울특별시 강남구"
-    },
-    "detectedTime": "2026-07-20T02:00:12Z",
-    "similarity": 0.8421,
+    "caseNumber": "EFU-20260720-0001",
+    "missingName": "김눈송",
     "source": "JETSON_REALTIME",
-    "imageUrl": "https://media.example.com/signed/...",
-    "clipUrl": "https://media.example.com/signed/...",
+    "cameraId": 2,
+    "cameraCode": "CAM-001",
+    "cameraName": "Zone B 출입구",
+    "cameraLatitude": 37.5020000,
+    "cameraLongitude": 127.0410000,
+    "cameraAddress": "서울특별시 강남구",
+    "firstDetectedAt": "2026-07-20T02:00:12Z",
+    "lastDetectedAt": "2026-07-20T02:01:12Z",
+    "bestSimilarity": 0.8421,
+    "averageSimilarity": 0.8120,
+    "detectionCount": 2,
+    "representativeDetectionId": 1204,
+    "imageUrl": "/api/v1/admin/candidates/9001/media/crop",
+    "frameUrl": "/api/v1/admin/candidates/9001/media/frame",
+    "clipUrl": "/api/v1/admin/candidates/9001/media/clip",
     "clipStatus": "READY",
     "reviewStatus": "CONFIRMED",
     "reviewComment": "신고 사진의 의상과 소지품이 일치함",
+    "reviewedDetectionId": 1204,
     "reviewedBy": {
       "id": 1,
       "name": "관제 관리자"
     },
     "reviewedAt": "2026-07-20T02:10:00Z",
+    "reviewEvidenceComplete": true,
     "version": 4
   }
 }
 ```
 
-- 요청 `version`이 DB의 현재 버전과 다르면 `409 OPTIMISTIC_LOCK_CONFLICT`와 최신 후보 정보를 반환한다.
-- `CONFIRMED` 판정은 사건 상태를 자동 종료하지 않는다.
-- 판정 및 재판정은 관리자, 판정 시각, 의견과 변경 전후 상태를 감사 로그에 남긴다.
+- 판정 상태는 `KEPT`, `CONFIRMED`, `REJECTED`만 허용하며 `PENDING` 복귀 API는 제공하지 않는다.
+- 의견은 trim 후 1~2,000자여야 한다. 같은 상태에서 의견이나 근거만 바꾸는 재판정도 허용한다.
+- 일반 후보는 `evidenceDetectionId`가 필수이며 해당 후보 소속 탐지만 사용할 수 있다. `LEGACY_UNKNOWN`에 실제 탐지 행이 하나도 없을 때만 기존 집계 근거로 `null`을 허용한다.
+- `WHERE id = ? AND version = ?` CAS가 성공할 때만 `version + 1` 한다. 요청 버전이 오래됐으면 자동 재시도하지 않는다.
+- 판정은 사건 상태를 변경하거나 종료하지 않는다. 종료 사건의 기존 후보도 재판정할 수 있다.
+- 성공한 판정·재판정은 상태, 의견, 근거 detection, 관리자, 시각과 변경 전후 값을 `CANDIDATE_REVIEW_CHANGED` 감사 로그에 같은 트랜잭션으로 저장한다.
+- 마이그레이션 이전 판정에 근거 탐지가 없으면 임의로 채우지 않고 `reviewEvidenceComplete=false`로 반환한다.
 
-### 6.5 경로 및 다음 예상 카메라 조회
+충돌 응답 `409 Conflict`:
 
-`GET /api/v1/admin/cases/{caseId}/route`
+```json
+{
+  "timestamp": "2026-07-20T02:10:01Z",
+  "status": 409,
+  "code": "OPTIMISTIC_LOCK_CONFLICT",
+  "message": "Candidate was changed by another administrator",
+  "details": {
+    "currentCandidate": {
+      "id": 9001,
+      "reviewStatus": "KEPT",
+      "reviewComment": "추가 영상 확인 필요",
+      "reviewedDetectionId": 1203,
+      "version": 4
+    }
+  }
+}
+```
 
-인증: ADMIN 세션
+미디어 URL은 후보 응답에 들어가는 안정적인 API 경로다. 요청 시 서버가 후보·탐지 소유 관계와 객체 존재 여부를 검증하고 `Cache-Control: no-store`와 함께 짧은 만료시간의 presigned URL로 `302 Found` 리다이렉트한다. 미디어가 없으면 `404 MEDIA_NOT_FOUND`, 저장소 조회·서명 실패는 `503 STORAGE_UNAVAILABLE`이다.
 
-주요 응답: `200`, `400`, `404`
+### 6.5 확정 경로 API 후속 범위
 
-| 쿼리 파라미터 | 필수 | 설명 |
-| --- | --- | --- |
-| `from` | 아니요 | 조회 시작 시각 |
-| `to` | 아니요 | 조회 종료 시각 |
-
-| 응답 필드 | 설명 |
-| --- | --- |
-| `estimatedRoute` | 유사도 임계값 이상의 녹화본 후보를 `detectedTime,asc`로 연결한 내부 탐색용 관측 추정 경로 |
-| `confirmedRoute` | `reviewStatus=CONFIRMED`인 후보만 시간순으로 연결한 확정 경로 |
-| `predictedCameras` | 최근 경로와 실제 위·경도를 기준으로 선정한 다음 카메라 최대 2대 |
-
-각 경로 지점은 `candidateId`, `detectedTime`, 카메라 ID·이름·위·경도와 `imageUrl`을 포함한다. 예상 카메라는 `cameraId`, `rank`, 위·경도, `searchFrom`, `searchTo`, 예측 기준 경로를 포함한다. 수사자료에는 `confirmedRoute`와 이를 기반으로 계산한 예측 결과만 사용한다.
+`CONFIRMED` 후보의 `reviewedDetectionId`, 탐지 시각과 카메라 좌표를 사용하는 확정 경로 API·지도는 아직 구현하지 않는다. 향후 경로 계산에서는 `reviewEvidenceComplete=true`인 확정 판정만 사용하며, 과거 근거 불완전 판정은 재판정 전까지 제외한다.
 
 ---
 
@@ -1352,11 +1394,12 @@ Content-Type: application/json
 
 저장 구조:
 
-- `candidate_events`에는 이벤트 단위의 `eventId`, 사건, 카메라, 탐지 시각, 원본 프레임 키를 저장한다.
+- `candidate_events`에는 이벤트 단위의 `eventId`, 사건, 카메라, 탐지 시각, 원본 프레임 키와 `source=JETSON_REALTIME`, 인증된 `producerMediaServerId`를 저장한다. 마이그레이션 이전 이벤트의 producer는 현재 카메라 소유자로 추정하지 않고 `null`로 유지한다.
 - `candidate_event_detections`에는 이벤트 안의 각 탐지 결과와 bounding box를 저장한다.
 - 동일 `caseId + cameraId + trackId`가 짧은 시간 동안 반복되면 `candidates`의 `firstDetectedAt`, `lastDetectedAt`, `bestSimilarity`, `averageSimilarity`, `detectionCount`를 갱신하여 하나의 후보로 병합한다.
-- 이 Device API로 생성된 후보의 출처는 `JETSON_REALTIME`로 저장하며 관리자 목록에서 항상 녹화본 후보보다 먼저 정렬한다.
-- 후보 병합은 `version` 기반 낙관적 락으로 동시 수정을 제어한다.
+- 이 Device API로 생성되거나 기존 legacy 집계에서 승격된 후보의 출처는 `JETSON_REALTIME`로 저장하며 관리자 목록에서 항상 녹화본·legacy 후보보다 먼저 정렬한다.
+- 대표 탐지는 최고 유사도, 동률이면 최신 탐지 시각, 다시 동률이면 큰 detection ID 순으로 갱신한다.
+- 후보 병합은 DB 행 잠금과 고유 키로 동시성을 제어하며 판정용 `version`은 변경하지 않는다. `version`은 관리자 판정 CAS가 성공할 때만 증가한다.
 
 검증 순서:
 
