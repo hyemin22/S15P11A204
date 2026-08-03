@@ -7,6 +7,7 @@ import com.ssafy.eyesonu.common.exception.ApiException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.beans.factory.annotation.Value;
 
 /**
  * Claims recording-analysis jobs for a worker.
@@ -20,16 +21,21 @@ public class RecordingAnalysisJobClaimService {
 
     private static final String RECORDING_ANALYSIS = "RECORDING_ANALYSIS";
     private static final String RUNNING = "RUNNING";
+    private static final String BACKEND_WORKER_ID = "backend-rabbit-consumer";
 
     private final AnalysisJobMapper analysisJobMapper;
+    private final long claimLeaseSeconds;
 
-    public RecordingAnalysisJobClaimService(AnalysisJobMapper analysisJobMapper) {
+    public RecordingAnalysisJobClaimService(
+            AnalysisJobMapper analysisJobMapper,
+            @Value("${recording.analysis.worker-claim-lease-seconds:300}") long claimLeaseSeconds) {
         this.analysisJobMapper = analysisJobMapper;
+        this.claimLeaseSeconds = claimLeaseSeconds;
     }
 
     @Transactional
     public Optional<AnalysisJob> claim(Long jobId) {
-        if (analysisJobMapper.claimQueued(jobId) != 1) {
+        if (analysisJobMapper.claimQueued(jobId, BACKEND_WORKER_ID, claimLeaseSeconds) != 1) {
             return Optional.empty();
         }
 
@@ -43,8 +49,12 @@ public class RecordingAnalysisJobClaimService {
     }
 
     @Transactional
-    public RecordingAnalysisJobClaimResult claimForWorker(Long jobId) {
-        if (analysisJobMapper.claimQueued(jobId) == 1) {
+    public RecordingAnalysisJobClaimResult claimForWorker(Long jobId, String workerId) {
+        if (workerId == null || workerId.isBlank()) {
+            throw new ApiException(HttpStatus.UNAUTHORIZED, "AUTHENTICATION_REQUIRED",
+                    "Authenticated worker is required.");
+        }
+        if (analysisJobMapper.claimQueued(jobId, workerId, claimLeaseSeconds) == 1) {
             AnalysisJob claimed = requireJob(jobId);
             return new RecordingAnalysisJobClaimResult(claimed, false);
         }

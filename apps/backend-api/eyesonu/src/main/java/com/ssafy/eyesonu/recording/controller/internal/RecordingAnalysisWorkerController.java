@@ -26,9 +26,10 @@ public class RecordingAnalysisWorkerController {
 
     @PostMapping("/{jobId}/claim")
     public ResponseEntity<ApiResponse<RecordingAnalysisJobClaimResponse>> claim(
-            @AuthenticationPrincipal WorkerPrincipal worker,
-            @PathVariable @Positive Long jobId) {
+                @AuthenticationPrincipal WorkerPrincipal worker,
+                @PathVariable @Positive Long jobId) {
         return ResponseEntity.ok(ApiResponse.of(
-                RecordingAnalysisJobClaimResponse.from(claimService.claimForWorker(jobId))));
+                RecordingAnalysisJobClaimResponse.from(
+                        claimService.claimForWorker(jobId, worker.workerId()))));
     }
 }

@@ -8,11 +8,14 @@ public record RecordingAnalysisJobClaimResponse(
         String status,
         int attempt,
         boolean duplicate,
-        Instant startedAt) {
+        Instant startedAt,
+        String claimedBy,
+        Instant claimExpiresAt) {
 
     public static RecordingAnalysisJobClaimResponse from(RecordingAnalysisJobClaimResult result) {
         return new RecordingAnalysisJobClaimResponse(
                 result.job().getId(), result.job().getStatus(), result.job().getRetryCount() + 1,
-                result.duplicate(), result.job().getStartedAt());
+                result.duplicate(), result.job().getStartedAt(),
+                result.job().getClaimedBy(), result.job().getClaimExpiresAt());
     }
 }
