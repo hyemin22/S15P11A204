@@ -108,6 +108,14 @@
           AND job_type = 'RECORDING_ANALYSIS'
     </select>
 
+    <select id="findRecordingAnalysisByIdForUpdate" resultMap="analysisJobResultMap">
+        SELECT <include refid="analysisJobColumns"/>
+        FROM analysis_jobs
+        WHERE id = #{jobId}
+          AND job_type = 'RECORDING_ANALYSIS'
+        FOR UPDATE
+    </select>
+
     <update id="cancelActive">
         UPDATE analysis_jobs
         SET status = 'CANCELLED', completed_at = UTC_TIMESTAMP(6)

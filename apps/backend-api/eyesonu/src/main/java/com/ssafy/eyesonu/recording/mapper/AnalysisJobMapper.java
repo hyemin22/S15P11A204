@@ -14,6 +14,8 @@ public interface AnalysisJobMapper {
 
     AnalysisJob findRecordingAnalysisById(@Param("jobId") Long jobId);
 
+    AnalysisJob findRecordingAnalysisByIdForUpdate(@Param("jobId") Long jobId);
+
     AnalysisJob findActiveByTarget(
             @Param("caseId") Long caseId,
             @Param("searchConditionId") Long searchConditionId,
