@@ -61,6 +61,12 @@ const paged = (data = []) => ({
   }
 });
 
+const deferred = () => {
+  let resolve;
+  const promise = new Promise((resolvePromise) => { resolve = resolvePromise; });
+  return { promise, resolve };
+};
+
 const casesResult = () => paged([{
   id: 7,
   caseNumber: "EFU-CASE-7",
@@ -225,6 +231,38 @@ describe("CandidatesView", () => {
     app = null;
     await vi.advanceTimersByTimeAsync(5_000);
     expect(fetchAdminCandidatesMock).toHaveBeenCalledTimes(callsBeforePolling + 1);
+  });
+
+  it("does not load candidates or start polling after unmounting during setup", async () => {
+    const cameraRequest = deferred();
+    listCamerasMock.mockReturnValue(cameraRequest.promise);
+    mount();
+    await settle();
+    expect(fetchAdminCandidatesMock).not.toHaveBeenCalled();
+
+    app.unmount();
+    app = null;
+    cameraRequest.resolve(paged(cameraRows()));
+    await settle();
+    await vi.advanceTimersByTimeAsync(5_000);
+
+    expect(fetchAdminCandidatesMock).not.toHaveBeenCalled();
+  });
+
+  it("does not start polling after unmounting during the initial candidate request", async () => {
+    const candidateRequest = deferred();
+    fetchAdminCandidatesMock.mockReturnValue(candidateRequest.promise);
+    mount();
+    await settle();
+    expect(fetchAdminCandidatesMock).toHaveBeenCalledTimes(1);
+
+    app.unmount();
+    app = null;
+    candidateRequest.resolve(candidateResult());
+    await settle();
+    await vi.advanceTimersByTimeAsync(5_000);
+
+    expect(fetchAdminCandidatesMock).toHaveBeenCalledTimes(1);
   });
 
   it("preserves card, table, and candidate detail navigation behavior", async () => {

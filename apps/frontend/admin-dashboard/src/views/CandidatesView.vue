@@ -79,6 +79,7 @@ const load = async ({ showLoading = true } = {}) => {
 };
 
 let refreshTimer;
+let isMounted = false;
 const refresh = () => {
   if (document.visibilityState === "hidden") return;
   return load({ showLoading: false });
@@ -96,18 +97,25 @@ watch(() => [filters.caseId, filters.source, filters.cameraId, filters.review, p
   }
   load();
 });
-watch(page, load);
+watch(page, () => load());
 
 onMounted(async () => {
+  isMounted = true;
   const [casesResult, camerasResult] = await Promise.allSettled([loadCases(), loadCameras()]);
+  if (!isMounted) return;
   if (casesResult.status === "rejected") cases.value = [];
   if (camerasResult.status === "rejected") cameras.value = [];
   await load();
+  if (!isMounted) return;
   refreshTimer = window.setInterval(refresh, 5000);
 });
 
 onUnmounted(() => {
-  if (refreshTimer) window.clearInterval(refreshTimer);
+  isMounted = false;
+  if (refreshTimer) {
+    window.clearInterval(refreshTimer);
+    refreshTimer = undefined;
+  }
 });
 </script>
 
