@@ -9,7 +9,9 @@ ALTER TABLE `candidates`
                 WHEN 'REJECTED' THEN 3
                 ELSE 4
             END
-        ) VIRTUAL AFTER `review_status`,
+        ) VIRTUAL AFTER `review_status`;
+
+ALTER TABLE `candidates`
     ADD COLUMN `source_priority` TINYINT
         GENERATED ALWAYS AS (
             CASE `source_type`
@@ -17,9 +19,15 @@ ALTER TABLE `candidates`
                 WHEN 'RECORDING_ANALYSIS' THEN 1
                 ELSE 2
             END
-        ) VIRTUAL AFTER `source_type`,
+        ) VIRTUAL AFTER `source_type`;
+
+ALTER TABLE `candidates`
     ADD KEY `ix_candidates_review_source_queue`
         (`review_priority`, `source_priority`, `last_detected_at` DESC, `id` DESC),
+    ALGORITHM=INPLACE,
+    LOCK=NONE;
+
+ALTER TABLE `candidates`
     ADD KEY `ix_candidates_source_review_queue`
         (`source_priority`, `review_priority`, `last_detected_at` DESC, `id` DESC),
     ALGORITHM=INPLACE,
