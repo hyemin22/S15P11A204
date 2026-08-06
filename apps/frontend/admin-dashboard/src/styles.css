@@ -168,7 +168,8 @@ select { appearance: none; background-image: linear-gradient(45deg, transparent 
 .cases-filter-bar .search-button,
 .cases-filter-bar .reset-button { width: 100%; }
 .cases-filter-bar .reset-button { justify-self: stretch; }
-.candidate-filter-bar { grid-template-columns: minmax(220px, 320px) minmax(160px, 220px); justify-content: start; }
+.candidate-filter-bar { grid-template-columns: minmax(180px, 1.35fr) minmax(130px, .9fr) minmax(200px, 1.3fr) minmax(130px, .9fr) minmax(100px, .65fr); justify-content: start; }
+.candidate-filter-bar select { width: 100%; min-width: 0; }
 .recording-search-form { display: grid; gap: var(--form-gap); margin-bottom: 14px; }
 .recording-search-form .filter-bar { margin-bottom: 0; }
 .recording-filter-main { grid-template-columns: minmax(180px, .9fr) minmax(360px, 1.7fr); }

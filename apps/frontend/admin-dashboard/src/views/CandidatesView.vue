@@ -3,15 +3,17 @@ import { computed, onMounted, onUnmounted, reactive, ref, watch } from "vue";
 import { LayoutGrid, Table2 } from "lucide-vue-next";
 import { useRoute, useRouter } from "vue-router";
 import { fetchAdminCandidates } from "../api/candidateApi";
+import { listCameras } from "../api/cameraApi";
 import { listCases } from "../api/caseApi";
 import BasePagination from "../components/common/BasePagination.vue";
 import { candidateSourceLabel, candidateSourceTone, formatCandidateDate, reviewStatusLabel, reviewStatusTone, similarityPercent, similarityTone } from "../domain/candidateMapper";
 
 const router = useRouter();
 const route = useRoute();
-const filters = reactive({ caseId: "", source: "all", review: "all", view: "card" });
+const filters = reactive({ caseId: "", source: "all", cameraId: "", review: "all", view: "card" });
 const rows = ref([]);
 const cases = ref([]);
+const cameras = ref([]);
 const caseDropdownOpen = ref(false);
 const loading = ref(true);
 const error = ref("");
@@ -23,11 +25,18 @@ const selectedCase = computed(() => cases.value.find((item) => String(item.id) =
 const listParams = () => ({
   caseId: filters.caseId || undefined,
   sourceType: filters.source === "all" ? undefined : filters.source,
+  ...(filters.cameraId ? { cameraId: filters.cameraId } : {}),
   reviewStatus: filters.review === "all" ? undefined : filters.review.toUpperCase(),
   page: page.value - 1,
   size: pageSize.value,
   sort: "lastDetectedAt,desc"
 });
+
+const cameraOptionLabel = (camera) => {
+  const name = String(camera.cameraName || "").trim();
+  const code = String(camera.cameraCode || "").trim();
+  return name ? `${name} (${code})` : code;
+};
 
 const loadCases = async () => {
   const result = await listCases({ page: 0, size: 100, sort: "reportedAt,desc" });
@@ -42,6 +51,13 @@ const loadCases = async () => {
   const initialCase = cases.value.find((item) => String(item.id) === initialCaseId)
     || cases.value.find((item) => item.caseNumber === initialCaseNumber);
   if (initialCase) filters.caseId = String(initialCase.id);
+};
+
+const loadCameras = async () => {
+  const result = await listCameras({ page: 0, size: 100, sort: "cameraCode,asc" });
+  cameras.value = [...(result.data || [])].sort((left, right) => (
+    String(left.cameraCode || "").localeCompare(String(right.cameraCode || ""))
+  ));
 };
 
 const load = async ({ showLoading = true } = {}) => {
@@ -73,7 +89,7 @@ const selectCase = (caseItem) => {
   caseDropdownOpen.value = false;
 };
 
-watch(() => [filters.caseId, filters.source, filters.review, pageSize.value], () => {
+watch(() => [filters.caseId, filters.source, filters.cameraId, filters.review, pageSize.value], () => {
   if (page.value !== 1) {
     page.value = 1;
     return;
@@ -83,11 +99,9 @@ watch(() => [filters.caseId, filters.source, filters.review, pageSize.value], ()
 watch(page, load);
 
 onMounted(async () => {
-  try {
-    await loadCases();
-  } catch {
-    cases.value = [];
-  }
+  const [casesResult, camerasResult] = await Promise.allSettled([loadCases(), loadCameras()]);
+  if (casesResult.status === "rejected") cases.value = [];
+  if (camerasResult.status === "rejected") cameras.value = [];
   await load();
   refreshTimer = window.setInterval(refresh, 5000);
 });
@@ -122,6 +136,12 @@ onUnmounted(() => {
           <option value="all">전체</option>
           <option value="REALTIME">실시간</option>
           <option value="RECORDING_ANALYSIS">녹화영상</option>
+        </select>
+      </label>
+      <label>카메라
+        <select v-model="filters.cameraId" class="camera-filter-select" name="cameraId">
+          <option value="">전체 카메라</option>
+          <option v-for="camera in cameras" :key="camera.id" :value="String(camera.id)">{{ cameraOptionLabel(camera) }}</option>
         </select>
       </label>
       <label>판정 상태
