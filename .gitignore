@@ -74,6 +74,7 @@ logs/
 *.temp
 *.swp
 *~
+.codex-worktrees/
 
 # Operating system files
 .DS_Store

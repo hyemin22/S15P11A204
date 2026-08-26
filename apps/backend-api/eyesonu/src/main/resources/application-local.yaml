@@ -31,11 +31,11 @@ server:
 
 eyesonu:
   auth:
-    rate-limit-key-secret: ${AUTH_RATE_LIMIT_KEY_SECRET:eyesonu-local-rate-limit-key-change-me}
+    rate-limit-key-secret: ${AUTH_RATE_LIMIT_KEY_SECRET}
     bootstrap:
       enabled: true
       login-id: ${ADMIN_BOOTSTRAP_LOGIN_ID:admin}
-      password: ${ADMIN_BOOTSTRAP_PASSWORD:eyesonu-local-admin!}
+      password: ${ADMIN_BOOTSTRAP_PASSWORD}
       name: ${ADMIN_BOOTSTRAP_NAME:Local Administrator}
   storage:
     minio:
@@ -43,8 +43,8 @@ eyesonu:
       public-endpoint: ${MINIO_PUBLIC_ENDPOINT:http://localhost:9000}
       region: ${MINIO_REGION:ap-northeast-2}
       bucket: ${MINIO_BUCKET:eyesonu-media}
-      access-key: ${MINIO_APP_ACCESS_KEY:eyesonu-app}
-      secret-key: ${MINIO_APP_SECRET_KEY:eyesonu-app-local-secret}
+      access-key: ${MINIO_APP_ACCESS_KEY}
+      secret-key: ${MINIO_APP_SECRET_KEY}
       connect-timeout: ${MINIO_CONNECT_TIMEOUT:3s}
       read-timeout: ${MINIO_READ_TIMEOUT:5s}
       call-timeout: ${MINIO_CALL_TIMEOUT:10s}
