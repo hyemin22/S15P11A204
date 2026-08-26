@@ -249,3 +249,17 @@ docker compose --env-file infra/.env -f infra/compose.local.yml down -v
 | `prod` | 운영 배포 | 배포 환경변수로 전달된 관리형 서비스 |
 
 Spring Boot 애플리케이션은 세 프로필 중 정확히 하나로 실행해야 합니다. 실제 비밀번호와 액세스 키는 설정 파일이나 IDE 설정 파일에 기록해 커밋하지 않습니다.
+
+## 공개 저장소 보안 및 라이선스
+
+### 보안 확인 기준
+
+- 실제 운영용 비밀번호, API 키, Device Key, Worker Key, 인증서와 `.env` 파일은 저장소에 포함하지 않습니다.
+- 로컬 실행 시에는 `infra/.env.example`을 복사한 뒤 값을 로컬 환경에 맞게 변경합니다. 복사된 `infra/.env`와 `infra/.env.deploy`는 커밋하지 않습니다.
+- 운영 자격증명은 GitHub Secrets, CI/CD 변수 또는 서버의 secret store로 주입합니다.
+- 자격증명이 저장소에 한 번이라도 노출되었다면 파일을 삭제하는 것만으로 충분하지 않으므로 해당 키를 즉시 폐기하고 재발급합니다.
+- 저장소에 포함된 이미지와 mock 데이터는 팀이 직접 제작했거나 사용 권한을 확보한 것만 사용합니다. 확인 대상과 출처는 [외부 라이선스 및 에셋 고지](./THIRD-PARTY-NOTICES.md)에 기록합니다.
+
+### 외부 라이선스 및 출처
+
+직접 사용하는 외부 라이브러리와 확인이 필요한 이미지·SDK의 출처는 [THIRD-PARTY-NOTICES.md](./THIRD-PARTY-NOTICES.md)에 정리했습니다. 의존성 버전이 변경되면 해당 라이브러리의 라이선스와 고지 내용을 함께 확인합니다.
